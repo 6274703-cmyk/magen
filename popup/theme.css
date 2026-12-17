@@ -1,0 +1,39 @@
+/* Shared by popup and options. Tokens: Paper, Ink, Pine (accent), Amber (paused), Brick (errors). */
+:root {
+  --paper: #f1f3ef; --surface: #ffffff; --ink: #14202a; --muted: #5a6a66; --line: #cfd8d4;
+  --pine: #1d6b57; --pine-ink: #ffffff; --amber: #8a5a00; --amber-bg: #f6e7c1; --brick: #b3261e;
+  --radius: 10px;
+  font-family: "Segoe UI", "Noto Sans Hebrew", "Arial Hebrew", system-ui, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f171c; --surface: #18232a; --ink: #dde7e3; --muted: #93a49f; --line: #2c3b44;
+    --pine: #62cba8; --pine-ink: #0b1a15; --amber: #f2c969; --amber-bg: #3a2f12; --brick: #ff8a80;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f171c; --surface: #18232a; --ink: #dde7e3; --muted: #93a49f; --line: #2c3b44;
+  --pine: #62cba8; --pine-ink: #0b1a15; --amber: #f2c969; --amber-bg: #3a2f12; --brick: #ff8a80;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-size: 14px; line-height: 1.45; }
+button, select, input { font: inherit; color: inherit; }
+button {
+  padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--pine); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--pine); border-color: var(--pine); color: var(--pine-ink); }
+button.link { border: 0; background: none; color: var(--pine); padding: 2px 4px; text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+input[type="text"], input[type="url"], select {
+  padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-width: 0;
+}
+.muted { color: var(--muted); }
+.bad { color: var(--brick); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

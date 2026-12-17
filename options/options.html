@@ -1,0 +1,105 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Magen</title>
+  <link rel="stylesheet" href="../popup/theme.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <h1 data-i18n="settingsTitle"></h1>
+  <nav>
+    <a href="#general" data-i18n="general"></a>
+    <a href="#lists" data-i18n="lists"></a>
+    <a href="#whitelist" data-i18n="whitelist"></a>
+    <a href="#custom" data-i18n="customRules"></a>
+    <a href="#log" data-i18n="log"></a>
+    <a href="#stats" data-i18n="stats"></a>
+    <a href="#privacy" data-i18n="privacy"></a>
+  </nav>
+
+  <section id="general">
+    <h2 data-i18n="general"></h2>
+    <div class="row"><label for="mode" data-i18n="mode"></label>
+      <select id="mode">
+        <option value="minimal" data-i18n="minimal"></option>
+        <option value="balanced" data-i18n="balanced"></option>
+        <option value="aggressive" data-i18n="aggressive"></option>
+      </select></div>
+    <p class="help" id="modeHelp"></p>
+    <div class="row"><label for="lang" data-i18n="language"></label>
+      <select id="lang">
+        <option value="auto" data-i18n="langAuto"></option>
+        <option value="he">עברית</option>
+        <option value="en">English</option>
+      </select></div>
+    <div class="row"><label for="theme" data-i18n="theme"></label>
+      <select id="theme">
+        <option value="auto" data-i18n="themeAuto"></option>
+        <option value="light" data-i18n="themeLight"></option>
+        <option value="dark" data-i18n="themeDark"></option>
+      </select></div>
+    <label class="check"><input type="checkbox" id="debug"><span><b data-i18n="debugMode"></b><br><span class="help" data-i18n="debugHelp"></span></span></label>
+    <label class="check"><input type="checkbox" id="logging"><span><b data-i18n="loggingLabel"></b><br><span class="help" data-i18n="loggingHelp"></span></span></label>
+  </section>
+
+  <section id="lists">
+    <h2 data-i18n="lists"></h2>
+    <p class="help" data-i18n="listsHelp"></p>
+    <div id="listBox"></div>
+    <p class="help" id="budget"></p>
+    <button id="updateAll" data-i18n="updateAll"></button>
+    <div class="add">
+      <input type="text" id="newName" data-i18n-placeholder="listName">
+      <input type="url" id="newUrl" dir="ltr" data-i18n-placeholder="listUrl">
+      <button class="primary" id="addList" data-i18n="addList"></button>
+    </div>
+    <p class="bad" id="listError"></p>
+  </section>
+
+  <section id="whitelist">
+    <h2 data-i18n="whitelist"></h2>
+    <p class="help" data-i18n="whitelistHelp"></p>
+    <div class="chips" id="wlBox"></div>
+    <div class="add">
+      <input type="text" id="wlHost" dir="ltr" data-i18n-placeholder="hostPlaceholder">
+      <button class="primary" id="wlAdd" data-i18n="add"></button>
+    </div>
+  </section>
+
+  <section id="custom">
+    <h2 data-i18n="customRules"></h2>
+    <p class="help" data-i18n="customHelp"></p>
+    <div id="customBox"></div>
+  </section>
+
+  <section id="log">
+    <h2 data-i18n="log"></h2>
+    <p class="help" data-i18n="logHelp"></p>
+    <div class="row">
+      <button id="logRefresh" data-i18n="logRefresh"></button>
+      <button id="logClear" data-i18n="logClear"></button>
+    </div>
+    <div class="logbox"><table><thead><tr>
+      <th data-i18n="time"></th><th data-i18n="type"></th><th data-i18n="url"></th><th data-i18n="ruleCol"></th>
+    </tr></thead><tbody id="logRows"></tbody></table></div>
+  </section>
+
+  <section id="stats">
+    <h2 data-i18n="stats"></h2>
+    <div class="stats">
+      <div><b id="sNet">0</b><span class="muted" data-i18n="statsNetwork"></span></div>
+      <div><b id="sCos">0</b><span class="muted" data-i18n="statsCosmetic"></span></div>
+    </div>
+    <p class="help" id="sSince"></p>
+    <button id="statsReset" data-i18n="statsReset"></button>
+  </section>
+
+  <section id="privacy">
+    <h2 data-i18n="privacy"></h2>
+    <p data-i18n="privacyText"></p>
+  </section>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

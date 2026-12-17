@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Magen – מגן",
+  "short_name": "Magen",
+  "version": "1.0.0",
+  "description": "Rule-based ad and tracker blocker. Local-first, no analytics. חוסם פרסומות ומעקב, מקומי בלבד.",
+  "minimum_chrome_version": "111",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_title": "Magen",
+    "default_popup": "popup/popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" }
+  },
+  "options_ui": { "page": "options/options.html", "open_in_tab": true },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": [
+    "declarativeNetRequest",
+    "declarativeNetRequestFeedback",
+    "storage",
+    "alarms",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content/site-rules.js", "content/cosmetic.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "minimal", "enabled": true, "path": "rules/minimal.json" },
+      { "id": "balanced", "enabled": true, "path": "rules/balanced.json" },
+      { "id": "aggressive", "enabled": false, "path": "rules/aggressive.json" }
+    ]
+  }
+}

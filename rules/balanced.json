@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "requestDomains": [
+        "google-analytics.com",
+        "scorecardresearch.com",
+        "quantserve.com",
+        "quantcount.com",
+        "hotjar.com",
+        "hotjar.io",
+        "mouseflow.com",
+        "crazyegg.com",
+        "chartbeat.com",
+        "chartbeat.net",
+        "track.jdn.co.il"
+      ],
+      "resourceTypes": [
+        "script",
+        "image",
+        "sub_frame",
+        "xmlhttprequest",
+        "stylesheet",
+        "media",
+        "font",
+        "ping",
+        "websocket",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||jdn.co.il/wp-content/plugins/jdn_ads/",
+      "resourceTypes": [
+        "script"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||srv.hm-news.co.il",
+      "resourceTypes": [
+        "script"
+      ]
+    }
+  }
+]

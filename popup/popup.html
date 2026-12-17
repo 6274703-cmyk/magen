@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Magen</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1 data-i18n="appName">Magen</h1>
+    <button class="link" id="openSettings" data-i18n="openSettings">Settings</button>
+  </header>
+
+  <div class="banner" id="banner" hidden>
+    <span><span data-i18n="pausedBanner"></span> <span id="pausedUntil"></span></span>
+    <button id="resume" data-i18n="resume"></button>
+  </div>
+
+  <p id="site"></p>
+  <p id="siteState"></p>
+
+  <button class="shield" id="siteToggle" aria-pressed="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4" id="shieldTick"/>
+    </svg>
+    <span class="label" id="shieldLabel"></span>
+    <span class="sub" id="shieldHint"></span>
+  </button>
+
+  <h2 hidden></h2>
+  <div class="stats">
+    <div class="stat"><b id="statReq">0</b><span data-i18n="blockedReq"></span></div>
+    <div class="stat"><b id="statHidden">0</b><span data-i18n="hiddenEl"></span></div>
+  </div>
+  <p class="total" id="total"></p>
+
+  <fieldset>
+    <legend data-i18n="mode"></legend>
+    <div class="seg" role="radiogroup">
+      <button role="radio" data-mode="minimal" data-i18n="minimal"></button>
+      <button role="radio" data-mode="balanced" data-i18n="balanced"></button>
+      <button role="radio" data-mode="aggressive" data-i18n="aggressive"></button>
+    </div>
+    <p id="modeDesc"></p>
+  </fieldset>
+
+  <div class="pause" id="pauseRow">
+    <span data-i18n="pauseTitle"></span>
+    <button data-min="15" data-i18n="pause15"></button>
+    <button data-min="60" data-i18n="pause60"></button>
+    <button data-min="-1" data-i18n="pauseInf"></button>
+  </div>
+
+  <div class="actions">
+    <button id="pick" data-i18n="pick"></button>
+    <button id="undo" data-i18n="undoLast"></button>
+  </div>
+  <p class="note" data-i18n="reloads"></p>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
