@@ -42,6 +42,11 @@ async function render() {
   const cap = settings.mode.charAt(0).toUpperCase() + settings.mode.slice(1);
   $('modeDesc').textContent = t(lang, 'mode' + cap);
 
+  const stealthOn = on && settings.stealth && !hostMatches(host, settings.stealthOff);
+  $('stealth').disabled = !on || !settings.stealth;
+  $('stealth').setAttribute('aria-pressed', String(stealthOn));
+  $('stealth').textContent = t(lang, stealthOn ? 'stealthOn' : 'stealthOff');
+
   $('undo').disabled = !settings.lastCustom;
   $('pick').disabled = !supported;
 
@@ -50,7 +55,7 @@ async function render() {
   if (supported && tab?.id != null) {
     try {
       const { rulesMatchedInfo = [] } = await chrome.declarativeNetRequest.getMatchedRules({ tabId: tab.id });
-      req = rulesMatchedInfo.filter(r => !(r.rule.rulesetId === '_dynamic' && r.rule.ruleId < 1000)).length;
+      req = rulesMatchedInfo.filter(r => !(r.rule.rulesetId === '_dynamic' && r.rule.ruleId < ID.STEALTH_START)).length;
     } catch { /* quota or missing feedback permission: show 0 */ }
     const key = 'cos:' + tab.id;
     hidden = (await chrome.storage.session.get(key))[key] || 0;
@@ -84,6 +89,8 @@ document.querySelectorAll('[data-min]').forEach(b =>
     change({ type: 'pause', minutes: m < 0 ? null : m });
   }));
 $('resume').addEventListener('click', () => change({ type: 'pause', minutes: 0 }));
+$('stealth').addEventListener('click', () =>
+  change({ type: 'toggleStealth', host, enabled: hostMatches(host, settings.stealthOff) }));
 $('undo').addEventListener('click', () => change({ type: 'undoLast' }));
 $('pick').addEventListener('click', async () => {
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content/picker.js'] });

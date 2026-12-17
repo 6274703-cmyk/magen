@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/run.mjs
+      - run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: node tests/e2e.mjs
+      - name: Build ZIP
+        run: |
+          mkdir -p dist/magen
+          cp -r manifest.json background.js lib content popup options icons rules surrogates README.md dist/magen/
+          (cd dist && zip -qr magen.zip magen)
+      - uses: actions/upload-artifact@v4
+        with: { name: magen, path: dist/magen }
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          test "v$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" dist/magen.zip --generate-notes

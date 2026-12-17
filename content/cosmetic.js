@@ -1,5 +1,6 @@
 // Magen cosmetic layer (content script, document_start, top frame only).
-// 1) hides known ad containers with an adopted stylesheet (invisible to the page, CSP-proof)
+// 1) hides known ad containers with a user-origin stylesheet, inserted by background.js. Unlike
+//    document.adoptedStyleSheets, the page can neither see nor remove it.
 // 2) a shared MutationObserver removes late-injected ad nodes / scripts that site rules name
 // Network blocking is NOT done here - that is declarativeNetRequest's job.
 (() => {
@@ -8,7 +9,14 @@
   { const parts = HOST.split('.'); for (let i = 0; i <= parts.length - 2; i++) suffixes.push(parts.slice(i).join('.')); }
   const covers = list => (list || []).some(e => HOST === e || HOST.endsWith('.' + e));
 
-  let sheet = null, observer = null, debug = false, reported = 0;
+  // Detectors plant a fake ad and check whether it got hidden. Baits sit far off screen or are 1px,
+  // so leaving them alone shows nothing to the user. Done in CSS because detectors measure synchronously.
+  const BAIT_STYLE = ['-999', '-1000', '-2000', '-3000', '-5000', 'height:1px', 'height: 1px']
+    .map(x => `[style*="${x}"]`).join(',');
+  const BAIT_CLASS = /^\.(?:adsbox|pub_300x250m?|pub_728x90)$/;
+  const spareBaits = sel => `:is(${sel}):not(${BAIT_STYLE})`;
+
+  let css = '', observer = null, debug = false, reported = 0;
 
   const log = (...a) => { if (debug) console.debug('[Magen]', ...a); };
   const validSelector = sel => { try { document.createDocumentFragment().querySelector(sel); return true; } catch { return false; } };
@@ -22,10 +30,11 @@
     if (covers(s.whitelist)) return teardown();
 
     const mode = s.mode || 'balanced';
-    const hide = new Set(), remove = new Set(), scripts = new Set();
+    const stealth = s.stealth !== false && !covers(s.stealthOff);
+    const own = new Set(), hide = new Set(), remove = new Set(), scripts = new Set();
 
     // user rules from the element picker: always on (the user asked for them)
-    for (const sfx of suffixes) for (const sel of (s.customSelectors || {})[sfx] || []) hide.add(sel);
+    for (const sfx of suffixes) for (const sel of (s.customSelectors || {})[sfx] || []) own.add(sel);
 
     if (mode !== 'minimal') {
       for (const sfx of suffixes) {
@@ -40,21 +49,29 @@
       for (const sel of cosmeticCache?.generic || []) hide.add(sel);
     }
 
-    applyHide([...hide].filter(validSelector));
+    let listed = [...hide].filter(validSelector);
+    if (stealth) listed = listed.filter(x => !BAIT_CLASS.test(x)).map(spareBaits);
+    const active = [...[...own].filter(validSelector), ...listed];
+    applyHide(active);
     startEngine([...remove].filter(validSelector), [...scripts]);
-    log('active on', HOST, { mode, hide: hide.size, remove: remove.size, scripts: scripts.size });
-    scheduleReport([...hide]);
+    log('active on', HOST, { mode, stealth, hide: active.length, remove: remove.size, scripts: scripts.size });
+    scheduleReport(active);
   }
 
   function teardown() {
-    if (sheet) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== sheet); sheet = null; }
+    setCss('');
     if (observer) { observer.disconnect(); observer = null; }
   }
 
+  function setCss(next) {
+    if (next === css) return;
+    chrome.runtime.sendMessage({ type: 'css', add: next, remove: css }).catch(() => {});
+    css = next;
+  }
+
   function applyHide(selectors) {
-    if (!sheet) { sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; }
     // one rule per selector so a single bad selector can't invalidate the rest
-    sheet.replaceSync(selectors.map(sel => `${sel}{display:none!important}`).join('\n'));
+    setCss(selectors.map(sel => `${sel}{display:none!important}`).join('\n'));
   }
 
   function startEngine(removeSel, scriptPatterns) {

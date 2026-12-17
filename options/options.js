@@ -36,6 +36,7 @@ async function refresh() {
   $('mode').value = settings.mode;
   $('lang').value = settings.lang;
   $('theme').value = settings.theme;
+  $('stealth').checked = settings.stealth;
   $('debug').checked = settings.debug;
   $('logging').checked = settings.logging;
   const cap = settings.mode[0].toUpperCase() + settings.mode.slice(1);
@@ -117,6 +118,7 @@ async function renderStats() {
 $('mode').addEventListener('change', e => act({ type: 'patch', patch: { mode: e.target.value } }));
 $('lang').addEventListener('change', e => act({ type: 'patch', patch: { lang: e.target.value } }));
 $('theme').addEventListener('change', e => act({ type: 'patch', patch: { theme: e.target.value } }));
+$('stealth').addEventListener('change', e => act({ type: 'patch', patch: { stealth: e.target.checked } }));
 $('debug').addEventListener('change', e => act({ type: 'patch', patch: { debug: e.target.checked } }));
 $('logging').addEventListener('change', e => act({ type: 'patch', patch: { logging: e.target.checked } }));
 $('updateAll').addEventListener('click', async e => { e.target.disabled = true; await act({ type: 'updateLists' }); e.target.disabled = false; });

@@ -22,12 +22,14 @@ self.MAGEN_SITE_RULES = {
     scripts: []
   },
   'bahazit.co.il': {
-    hide: ['.bahazitleft-side', '.bahazitright-side', '.bahazitfixed-footer', 'div[data-advadstrackid]'],
+    hide: ['.bahazitleft-side', '.bahazitright-side', '.bahazitfixed-footer', '.bahazithead',
+           '.elementor-element-7c14956', 'div[data-advadstrackid]'],
     remove: [],
     scripts: ['advads']
   },
   'prog.co.il': {
-    hide: ['.samBannerUnit', '.samBannerUnit1', '.samTextUnit', '.sam-swiper-container'],
+    hide: ['.samBannerUnit', '.samBannerUnit1', '.samTextUnit',
+           '.samCodeUnit:not([data-position^=container_header])', '.sam-swiper-container'],
     remove: [],
     scripts: ['adBlockAction', 'samOverlay']
   }

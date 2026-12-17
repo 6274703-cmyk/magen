@@ -5,6 +5,7 @@ import { parseList } from './lib/abp-parser.js';
 import {
   ID, MAX_LIST_RULES, RULESETS, rulesetsForMode, normalizeHost, buildWhitelistRules, buildPauseRule, networkToDnr
 } from './lib/rules.js';
+import { buildStealthRules, stealthScript, NOOP, STEALTH_SCRIPT_ID } from './lib/stealth-rules.js';
 
 const dnr = chrome.declarativeNetRequest;
 
@@ -49,6 +50,7 @@ async function applyAll() {
   });
 
   const base = [...buildWhitelistRules(s.whitelist), ...(s.paused ? [buildPauseRule()] : [])];
+  const stealthRules = s.stealth ? buildStealthRules(s.mode, s.stealthOff) : [];
 
   const entries = [];
   const cosmetic = { generic: new Set(), byHost: {} };
@@ -69,15 +71,20 @@ async function applyAll() {
     }
   }
 
-  const { rules: listRules, truncated } = networkToDnr(entries, ID.LIST_START, MAX_LIST_RULES);
+  const { rules: listRules, truncated } = networkToDnr(
+    entries, ID.LIST_START, MAX_LIST_RULES, s.stealth ? { path: NOOP, exclude: s.stealthOff } : null
+  );
   const status = { at: now, listRules: listRules.length, truncated, applyError: '' };
   try {
-    await setDynamicRules([...base, ...listRules]);
+    await setDynamicRules([...base, ...stealthRules, ...listRules]);
   } catch (e) {
     status.applyError = String(e.message || e);
     status.listRules = 0;
-    await setDynamicRules(base); // keep whitelist/pause working even if a list rule is rejected
+    await setDynamicRules([...base, ...stealthRules]); // keep whitelist/pause working even if a list rule is rejected
   }
+
+  try { await syncStealthScript(s); }
+  catch (e) { status.applyError ||= String(e.message || e); }
 
   await chrome.storage.local.set({
     status,
@@ -88,6 +95,17 @@ async function applyAll() {
   else chrome.alarms.clear('magen-resume');
   dbg('applied', { mode: s.mode, whitelist: s.whitelist.length, listRules: status.listRules });
   return { ok: true, status };
+}
+
+// The page-world half of stealth. Registered dynamically so that it never runs on allowed
+// sites, on sites where stealth is off, or while paused.
+async function syncStealthScript(s) {
+  const ids = [STEALTH_SCRIPT_ID];
+  const [existing] = await chrome.scripting.getRegisteredContentScripts({ ids });
+  if (existing) await chrome.scripting.unregisterContentScripts({ ids });
+  if (s.stealth && !s.paused) {
+    await chrome.scripting.registerContentScripts([stealthScript([...s.whitelist, ...s.stealthOff])]);
+  }
 }
 
 async function setDynamicRules(addRules) {
@@ -170,7 +188,7 @@ async function flushLog() {
 // Only fires for unpacked ("Load unpacked") installs - exactly what this project targets.
 dnr.onRuleMatchedDebug?.addListener(info => {
   const { rule, request } = info;
-  if (rule.rulesetId === '_dynamic' && rule.ruleId < ID.LIST_START) return; // allow-rules
+  if (rule.rulesetId === '_dynamic' && rule.ruleId < ID.STEALTH_START) return; // allow-rules
   logBuf.push({
     t: Date.now(), u: safeUrl(request.url), ty: request.type,
     rs: rule.rulesetId, r: rule.ruleId, tab: request.tabId, i: safeOrigin(request.initiator)
@@ -197,12 +215,13 @@ const MODES = ['minimal', 'balanced', 'aggressive'];
 const HOST_RE = /^[a-z0-9.-]+$/;
 
 function fromExtensionPage(sender) {
-  return !sender.tab && typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
+  // The settings page opens in a tab, so sender.tab is set for it too; the browser-supplied URL decides.
+  return typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
 }
 
 async function handle(msg, sender) {
   if (sender.id !== chrome.runtime.id) throw new Error('forbidden');
-  const contentOk = ['cosmetic', 'addSelector'];
+  const contentOk = ['cosmetic', 'addSelector', 'css'];
   if (!contentOk.includes(msg?.type) && !fromExtensionPage(sender)) throw new Error('forbidden');
 
   switch (msg.type) {
@@ -215,6 +234,7 @@ async function handle(msg, sender) {
         if (MODES.includes(p.mode)) s.mode = p.mode;
         if (['auto', 'he', 'en'].includes(p.lang)) s.lang = p.lang;
         if (['auto', 'light', 'dark'].includes(p.theme)) s.theme = p.theme;
+        if (typeof p.stealth === 'boolean') s.stealth = p.stealth;
         if (typeof p.debug === 'boolean') s.debug = p.debug;
         if (typeof p.logging === 'boolean') s.logging = p.logging;
       });
@@ -229,6 +249,18 @@ async function handle(msg, sender) {
         if (msg.enabled) s.whitelist = s.whitelist.filter(e => !covers(e));
         else if (!s.whitelist.includes(host)) s.whitelist.push(host);
         s.whitelist = s.whitelist.slice(0, 900);
+      });
+      return serial(applyAll);
+    }
+
+    case 'toggleStealth': {
+      const host = normalizeHost(msg.host);
+      if (!host || !HOST_RE.test(host)) throw new Error('bad host');
+      await mutate(s => {
+        const covers = e => host === e || host.endsWith('.' + e);
+        if (msg.enabled) s.stealthOff = s.stealthOff.filter(e => !covers(e));
+        else if (!s.stealthOff.some(covers)) s.stealthOff.push(host);
+        s.stealthOff = s.stealthOff.slice(0, 900);
       });
       return serial(applyAll);
     }
@@ -276,6 +308,13 @@ async function handle(msg, sender) {
     case 'cosmetic':
       await addCosmetic(Number(msg.n) || 0, sender.tab?.id);
       return { ok: true };
+
+    case 'css': {
+      const target = { tabId: sender.tab.id, documentIds: [sender.documentId] };
+      if (msg.add) await chrome.scripting.insertCSS({ target, css: msg.add, origin: 'USER' });
+      if (msg.remove) await chrome.scripting.removeCSS({ target, css: msg.remove, origin: 'USER' });
+      return { ok: true };
+    }
 
     case 'addSelector': {
       const host = normalizeHost(msg.host);

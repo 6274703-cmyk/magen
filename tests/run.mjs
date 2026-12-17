@@ -6,6 +6,8 @@ import {
   ID, rulesetsForMode, normalizeHost, hostMatches, buildWhitelistRules, buildPauseRule, networkToDnr
 } from '../lib/rules.js';
 
+import { buildStealthRules, stealthScript } from '../lib/stealth-rules.js';
+
 const root = new URL('../', import.meta.url);
 const read = p => readFileSync(new URL(p, root), 'utf8');
 let passed = 0;
@@ -84,6 +86,33 @@ test('host helpers', () => {
   assert.equal(normalizeHost('not a url %%'), '');
   assert.ok(hostMatches('blog.example.com', ['example.com']));
   assert.ok(!hostMatches('notexample.com', ['example.com']));
+});
+
+console.log('stealth');
+test('stand-ins outrank blocks but not the whitelist, and the files exist', () => {
+  const rules = buildStealthRules('aggressive');
+  for (const r of rules) {
+    assert.ok(r.priority > 2 && r.priority < buildWhitelistRules(['a.com'])[0].priority);
+    assert.ok(r.id >= ID.STEALTH_START && r.id < ID.LIST_START);
+    assert.ok(existsSync(new URL('.' + r.action.redirect.extensionPath, root)), r.action.redirect.extensionPath);
+  }
+  assert.equal(new Set(rules.map(r => r.id)).size, rules.length);
+});
+test('stand-ins only cover what the mode blocks', () => {
+  const filters = buildStealthRules('minimal').map(r => r.condition.urlFilter);
+  assert.ok(!filters.some(f => f?.includes('google-analytics')));
+});
+test('per-site off reaches every rule and the page script', () => {
+  for (const r of buildStealthRules('balanced', ['x.com'])) assert.deepEqual(r.condition.excludedInitiatorDomains, ['x.com']);
+  assert.deepEqual(stealthScript(['x.com', '10.0.0.1']).excludeMatches, ['*://*.x.com/*', '*://10.0.0.1/*']);
+  assert.equal(stealthScript().excludeMatches, undefined);
+});
+test('list domains get a script stand-in, respecting their options', () => {
+  const standIn = { path: '/surrogates/noop.js', exclude: ['off.com'] };
+  const { rules } = networkToDnr([{ d: 'a.com', e: ['b.com'] }, { d: 'img.com', t: ['image'] }], 1000, 100, standIn);
+  assert.deepEqual(rules.map(r => r.action.type), ['block', 'redirect', 'block']);
+  assert.deepEqual(rules[1].condition.excludedInitiatorDomains, ['b.com', 'off.com']);
+  assert.deepEqual(rules[1].condition.resourceTypes, ['script']);
 });
 
 console.log('static rulesets');
