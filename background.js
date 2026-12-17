@@ -5,7 +5,9 @@ import { parseList } from './lib/abp-parser.js';
 import {
   ID, MAX_LIST_RULES, RULESETS, rulesetsForMode, normalizeHost, buildWhitelistRules, buildPauseRule, networkToDnr
 } from './lib/rules.js';
-import { buildStealthRules, stealthScript, NOOP, STEALTH_SCRIPT_ID } from './lib/stealth-rules.js';
+import {
+  buildStealthRules, buildVideoRules, stealthScript, videoScript, NOOP, STEALTH_SCRIPT_ID, VIDEO_SCRIPT_ID
+} from './lib/stealth-rules.js';
 
 const dnr = chrome.declarativeNetRequest;
 
@@ -50,7 +52,10 @@ async function applyAll() {
   });
 
   const base = [...buildWhitelistRules(s.whitelist), ...(s.paused ? [buildPauseRule()] : [])];
-  const stealthRules = s.stealth ? buildStealthRules(s.mode, s.stealthOff) : [];
+  const pageRules = [
+    ...(s.stealth ? buildStealthRules(s.mode, s.stealthOff) : []),
+    ...(s.video ? buildVideoRules() : [])
+  ];
 
   const entries = [];
   const cosmetic = { generic: new Set(), byHost: {} };
@@ -76,14 +81,14 @@ async function applyAll() {
   );
   const status = { at: now, listRules: listRules.length, truncated, applyError: '' };
   try {
-    await setDynamicRules([...base, ...stealthRules, ...listRules]);
+    await setDynamicRules([...base, ...pageRules, ...listRules]);
   } catch (e) {
     status.applyError = String(e.message || e);
     status.listRules = 0;
-    await setDynamicRules([...base, ...stealthRules]); // keep whitelist/pause working even if a list rule is rejected
+    await setDynamicRules([...base, ...pageRules]); // keep whitelist/pause working even if a list rule is rejected
   }
 
-  try { await syncStealthScript(s); }
+  try { await syncScripts(s); }
   catch (e) { status.applyError ||= String(e.message || e); }
 
   await chrome.storage.local.set({
@@ -97,15 +102,17 @@ async function applyAll() {
   return { ok: true, status };
 }
 
-// The page-world half of stealth. Registered dynamically so that it never runs on allowed
-// sites, on sites where stealth is off, or while paused.
-async function syncStealthScript(s) {
-  const ids = [STEALTH_SCRIPT_ID];
-  const [existing] = await chrome.scripting.getRegisteredContentScripts({ ids });
-  if (existing) await chrome.scripting.unregisterContentScripts({ ids });
-  if (s.stealth && !s.paused) {
-    await chrome.scripting.registerContentScripts([stealthScript([...s.whitelist, ...s.stealthOff])]);
-  }
+// Page scripts that depend on settings. Registered dynamically so that they never run on
+// allowed sites or while paused.
+async function syncScripts(s) {
+  const ids = [STEALTH_SCRIPT_ID, VIDEO_SCRIPT_ID];
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids });
+  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map(x => x.id) });
+  if (s.paused) return;
+  const scripts = [];
+  if (s.stealth) scripts.push(stealthScript([...s.whitelist, ...s.stealthOff]));
+  if (s.video) scripts.push(videoScript(s.whitelist));
+  if (scripts.length) await chrome.scripting.registerContentScripts(scripts);
 }
 
 async function setDynamicRules(addRules) {
@@ -235,6 +242,7 @@ async function handle(msg, sender) {
         if (['auto', 'he', 'en'].includes(p.lang)) s.lang = p.lang;
         if (['auto', 'light', 'dark'].includes(p.theme)) s.theme = p.theme;
         if (typeof p.stealth === 'boolean') s.stealth = p.stealth;
+        if (typeof p.video === 'boolean') s.video = p.video;
         if (typeof p.debug === 'boolean') s.debug = p.debug;
         if (typeof p.logging === 'boolean') s.logging = p.logging;
       });

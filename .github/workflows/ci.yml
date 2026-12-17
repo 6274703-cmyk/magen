@@ -28,4 +28,4 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           test "v$(node -p "require('./manifest.json').version")" = "$GITHUB_REF_NAME"
-          gh release create "$GITHUB_REF_NAME" dist/magen.zip --generate-notes
+          gh release create "$GITHUB_REF_NAME" dist/magen.zip magen.user.js --generate-notes

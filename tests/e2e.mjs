@@ -3,7 +3,7 @@
 // Every hostname resolves to a local server, so nothing leaves this machine.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -52,22 +52,60 @@ const PAGE = `<!doctype html><body>
   };
 </script>`;
 
+// a site player with an ad first, in the shapes content/video.js knows, plus an IMA player
+const item = o => JSON.stringify(o).replace(/"/g, '&quot;');
+const VIDEO_PAGE = `<!doctype html><body>
+<div class="flowplayer" id="own" data-item="${item({ sources: [{ src: 'http://v.test.com/own.mp4', type: 'video/mp4' }] })}"></div>
+<div><div class="flowplayer" id="wfp_1"></div><div class="fp-playlist-external" rel="wfp_1">
+  <a data-item="${item({ click: 'http://ad', fv_title: 'Video Ad:youp', sources: [{ src: 'http://v.test.com/ad.mp4', type: 'video/mp4' }] })}"></a>
+  <a data-item="${item({ sources: [{ src: 'http://v.test.com/content.mp4', type: 'video/mp4' }] })}"></a></div></div>
+<div class="flowplayer" id="odd" data-item="${item({ sources: [{ src: 'http://v.test.com/x', type: 'video/unknown' }] })}"></div>
+<script>window.ima = 'none';</script>
+<script src="http://imasdk.googleapis.com/js/sdkloader/ima3.js" onerror="ima = 'script error'"></script>
+<script>
+  if (window.google?.ima) {
+    const c = new google.ima.AdDisplayContainer(document.body); c.initialize();
+    const l = new google.ima.AdsLoader(c);
+    l.addEventListener(google.ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED, () => { ima = 'ad'; }, false);
+    l.addEventListener(google.ima.AdErrorEvent.Type.AD_ERROR, e => { ima = e.getError().getErrorCode() ? 'content' : ''; }, false);
+    const r = new google.ima.AdsRequest(); r.adTagUrl = 'http://ads/vast'; l.requestAds(r);
+  }
+</script>`;
+// ad script in the HTML itself, with an inline onerror detector
+const PARSER_PAGE = `<!doctype html><body><script>window.st = '';</script>
+<script src="http://cdn.adnxs.com/parser.js" onload="st += 'load'" onerror="st += 'error'"></script>
+<script async src="http://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" onerror="st += 'error'"></script>
+<script>(window.adsbygoogle = window.adsbygoogle || []).push({});</script>
+<script src="http://cdn.clean.com/lib.js"></script>
+<iframe src="http://cdn.adnxs.com/frame"></iframe><ins class="adsbygoogle" id="i" style="display:block;height:50px">x</ins>`;
+
 const hits = [];
 const server = createServer((q, s) => {
   hits.push(q.headers.host + q.url);
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
 const profile = mkdtempSync(join(tmpdir(), 'magen-'));
+const launch = { channel: 'chromium', headless: true, executablePath: process.env.CHROME_PATH || undefined };
+const args = ['--no-proxy-server', '--no-sandbox',
+    `--host-resolver-rules=MAP * 127.0.0.1:${port}`, '--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable'];
 const ctx = await chromium.launchPersistentContext(profile, {
-  channel: 'chromium', headless: true, executablePath: process.env.CHROME_PATH || undefined,
-  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--no-proxy-server', '--no-sandbox',
-    `--host-resolver-rules=MAP * 127.0.0.1:${port}`, '--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable']
+  ...launch, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, ...args]
 });
+const videoState = async context => {
+  const p = await context.newPage();
+  await p.goto('http://www.jdn.co.il/video'); await p.waitForTimeout(600);
+  const r = await p.evaluate(() => ({
+    ima, videos: [...document.querySelectorAll('video')].map(v => v.src), left: [...document.querySelectorAll('.flowplayer')].map(x => x.id)
+  }));
+  await p.close();
+  return r;
+};
+const VIDEO_OK = { ima: 'content', videos: ['http://v.test.com/own.mp4', 'http://v.test.com/content.mp4'], left: ['odd'] };
 let failed = 0;
 const check = (name, fn) => { try { fn(); console.log('  ok  ', name); } catch (e) { failed++; console.error('  FAIL', name, '\n      ', e.message); } };
 try {
@@ -111,6 +149,9 @@ try {
   const b = await visit('http://news.test.com/csp'); show(b);
   check('same on a page with a strict CSP', () => { undetected(b); assert.deepEqual(b.adHits, []); });
 
+  const vid = await videoState(ctx); show(vid);
+  check('video ads are skipped, unknown players are left alone', () => assert.deepEqual(vid, VIDEO_OK));
+
   await send({ type: 'toggleStealth', host: 'test.com', enabled: false });
   const c = await visit('http://news.test.com/'); show(c);
   check('stealth off for one site: plain blocking', () => {
@@ -137,6 +178,40 @@ try {
     await pp.goto(`chrome-extension://${id}/popup/popup.html`); await pp.waitForTimeout(500);
     await pp.screenshot({ path: process.env.SHOT.replace('.png', '-popup.png') });
   }
+
+  console.log('userscript');
+  const browser = await chromium.launch({ ...launch, args });
+  const us = await browser.newContext();
+  await us.addInitScript(`const unsafeWindow = window, GM_getValue = (k, d) => d, GM_setValue = () => {}, GM_registerMenuCommand = () => {};
+${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
+  const up = await us.newPage();
+  const uerr = []; up.on('pageerror', e => uerr.push(String(e)));
+  for (const path of ['', 'csp']) {
+    hits.length = 0;
+    await up.goto('http://news.test.com/' + path); await up.waitForTimeout(300);
+    const u = await up.evaluate(() => run()); show(u);
+    check(`detection methods find nothing ${path}`, () => {
+      for (const k of ['adsense', 'gpt', 'otherAd', 'clean']) assert.equal(u[k], 'load', k);
+      assert.equal(u.adsLoaded, true); assert.equal(u.slotRenderEnded, true); assert.equal(u.fetchGet, 'ok'); assert.equal(u.fetchHead, 'ok');
+      assert.equal(u.baitOffscreen, 'visible'); assert.equal(u.baitClass, 'visible'); assert.equal(u.fab, 'present'); assert.deepEqual(uerr, []);
+      assert.deepEqual(hits.filter(h => /googlesyndication|doubleclick|adnxs/.test(h)), []);
+    });
+  }
+  const parser = async () => {
+    await up.goto('http://news.test.com/parser'); await up.waitForTimeout(500);
+    const r = await up.evaluate(() => ({ st, reached: window.reached, loaded: !!window.adsbygoogle?.loaded, frames: document.querySelectorAll('iframe').length, ins: getComputedStyle(document.getElementById('i')).display }));
+    show(r); return r;
+  };
+  const WANT = { st: 'load', reached: 1, loaded: true, frames: 0, ins: 'none' };
+  const p1 = await parser();
+  check('ad scripts in the HTML do not run, and look loaded', () => assert.deepEqual(p1, WANT));
+  await us.route(/adnxs|googlesyndication/, r => r.abort());
+  const p2 = await parser();
+  check('same when a network filter blocks them first', () => assert.deepEqual(p2, WANT));
+  const uv = await videoState(us); show(uv);
+  check('video ads are skipped', () => assert.deepEqual(uv, VIDEO_OK));
+  check('no page errors', () => assert.deepEqual(uerr, []));
+  await browser.close();
 } finally { await ctx.close(); server.close(); rmSync(profile, { recursive: true, force: true }); }
 console.log(failed ? `${failed} FAILED` : 'e2e passed');
 process.exitCode = failed ? 1 : 0;

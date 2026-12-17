@@ -1,7 +1,7 @@
 {
   "name": "magen",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "scripts": { "build-rules": "node tools/build-rules.mjs", "test": "node tests/run.mjs" }
+  "scripts": { "build-rules": "node tools/build-rules.mjs", "build-userscript": "node tools/build-userscript.mjs", "test": "node tests/run.mjs" }
 }

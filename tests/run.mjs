@@ -6,7 +6,8 @@ import {
   ID, rulesetsForMode, normalizeHost, hostMatches, buildWhitelistRules, buildPauseRule, networkToDnr
 } from '../lib/rules.js';
 
-import { buildStealthRules, stealthScript } from '../lib/stealth-rules.js';
+import { buildUserscript } from '../tools/build-userscript.mjs';
+import { buildStealthRules, buildVideoRules, stealthScript } from '../lib/stealth-rules.js';
 
 const root = new URL('../', import.meta.url);
 const read = p => readFileSync(new URL(p, root), 'utf8');
@@ -97,6 +98,16 @@ test('stand-ins outrank blocks but not the whitelist, and the files exist', () =
     assert.ok(existsSync(new URL('.' + r.action.redirect.extensionPath, root)), r.action.redirect.extensionPath);
   }
   assert.equal(new Set(rules.map(r => r.id)).size, rules.length);
+});
+test('video rules are valid and separate from stealth ids', () => {
+  for (const r of buildVideoRules()) {
+    assert.ok(r.id >= ID.VIDEO_START && r.id < ID.LIST_START);
+    assert.ok(existsSync(new URL('.' + r.action.redirect.extensionPath, root)));
+  }
+  assert.ok(buildStealthRules('aggressive').every(r => r.id < ID.VIDEO_START));
+});
+test('magen.user.js is up to date (node tools/build-userscript.mjs)', () => {
+  assert.equal(read('magen.user.js').replace(/\r\n/g, '\n'), buildUserscript());
 });
 test('stand-ins only cover what the mode blocks', () => {
   const filters = buildStealthRules('minimal').map(r => r.condition.urlFilter);
