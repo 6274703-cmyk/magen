@@ -107,11 +107,14 @@ if (document.documentElement) handle(document.documentElement);
 // --- hiding
 const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).join(',');
 const sheet = new window.CSSStyleSheet();
+const quiet = all('quiet');
 const refreshHiding = () => sheet.replaceSync([
-  ...mine.get().map(s => `${s}{display:none!important}`), // picked by the user: exactly as chosen
+  // picked by the user: exactly as chosen
+  quiet.length ? self.MAGEN_QUIET.css([...quiet, ...mine.get()]) : mine.get().map(s => `${s}{display:none!important}`).join('\n'),
   ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
 ].join('\n'));
 refreshHiding();
+self.MAGEN_QUIET.start(all('popups'));
 if (rules.some(r => r.boxes)) self.MAGEN_BOXES.start();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 

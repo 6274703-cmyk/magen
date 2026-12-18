@@ -92,6 +92,20 @@ const KORE_PAGE = `<!doctype html><body style="margin:0"><h1 id="ok1">site</h1>
 <div id="ad4"><h2>מקודם</h2><article><a href="${CAP}">p</a></article><article><a href="${CAP}">p</a></article></div>
 <div id="ok4" style="position:fixed;inset:0"><img style="width:100%;height:100%"><b>X</b></div>
 <script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div id="ad5"><img style="width:728px;height:90px"><i>×</i></div>'), 100)</script>`;
+// hagizra: an ad slot and a pop-up with a countdown; the site looks for hidden ads and then shows a wall
+const GIZRA_PAGE = `<!doctype html><body style="margin:0"><p id="news">news</p>
+<aside><a id="side" href="/api/r/a1"><img style="width:300px;height:200px"></a></aside>
+<div role="dialog" id="pop" style="position:fixed;inset:0;background:#0008"><div role="dialog"><button id="x" disabled>2</button><a href="/api/r/b2"><img style="width:300px;height:400px"></a></div></div>
+<script>window.detected = false; window.popClosed = false;
+x.onclick = () => { popClosed = true; pop.remove(); }; setTimeout(() => { x.disabled = false; }, 500);
+setInterval(() => { for (const a of document.querySelectorAll('a[href^="/api/r/"]')) for (let e = a; e && e.nodeType === 1; e = e.parentElement) {
+  const c = getComputedStyle(e), r = e.getBoundingClientRect();
+  if (c.display === 'none' || c.visibility !== 'visible' || +c.opacity < 1 || !r.width || (e === a && !a.offsetHeight)) detected = true; } }, 100);
+</script>`;
+// the wall itself, as in the screenshot, next to an article that only talks about blockers
+const WALL_PAGE = `<!doctype html><html style="overflow:hidden"><body><article id="art"><h1>uBlock Origin / AdBlock / Brave</h1><button>share</button></article>
+<div id="dim" style="position:fixed;inset:0;background:#0008"></div>
+<div id="wall" role="dialog" style="position:fixed;top:20px;left:20px"><h2>נדרשת הוספת האתר לרשימת ההחרגות</h2><ul><li>uBlock Origin: לחיצה</li><li>AdBlock / AdBlock Plus: לחיצה</li><li>Brave: לחיצה</li></ul><button>בדוק שוב</button></div>`;
 const JDN_PAGE = `<!doctype html><body><a id="ad1" aria-label="פרסומת" href="https://shop.test/?x=1">b</a>
 <a id="ad2" href="https://shop.test/?utm_source=JDN&utm_medium=b">b</a><div id="taboola-feed"><p id="ad3">t</p></div>
 <div id="ok1"><a id="ok2" href="https://www.jdn.co.il/news/1/">news</a></div>`;
@@ -107,7 +121,7 @@ const server = createServer((q, s) => {
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -137,6 +151,19 @@ const wrongBanners = async context => {
   await p.close();
   return wrong;
 };
+const quietState = async context => {
+  const p = await context.newPage();
+  await p.goto('http://hagizra.news/gizra'); await p.waitForTimeout(400);
+  const before = await p.evaluate(() => [getComputedStyle(side).filter, getComputedStyle(pop).filter]);
+  await p.waitForTimeout(1000);
+  const after = await p.evaluate(() => ({ detected, closed: popClosed, news: news.checkVisibility() }));
+  await p.goto('http://any.test.com/wall'); await p.waitForTimeout(600);
+  const wall = await p.evaluate(() => ['art', 'dim', 'wall'].map(i => document.getElementById(i).checkVisibility())
+    .concat(getComputedStyle(document.documentElement).overflowY));
+  await p.close();
+  return { before, ...after, wall };
+};
+const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, wall: [true, false, false, 'auto'] };
 const VIDEO_OK = { ima: 'content', videos: ['http://v.test.com/own.mp4', 'http://v.test.com/content.mp4'], left: ['odd'] };
 let failed = 0;
 const check = (name, fn) => { try { fn(); console.log('  ok  ', name); } catch (e) { failed++; console.error('  FAIL', name, '\n      ', e.message); } };
@@ -186,6 +213,9 @@ try {
 
   const wb = await wrongBanners(ctx);
   check('site banners hidden, articles kept', () => assert.deepEqual(wb, []));
+
+  const q1 = await quietState(ctx);
+  check('quiet hiding is not noticed, walls are removed', () => assert.deepEqual(q1, QUIET_OK));
 
   await send({ type: 'toggleStealth', host: 'test.com', enabled: false });
   const c = await visit('http://news.test.com/'); show(c);
@@ -250,6 +280,8 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   check('video ads are skipped', () => assert.deepEqual(uv, VIDEO_OK));
   const uwb = await wrongBanners(us);
   check('site banners hidden, articles kept', () => assert.deepEqual(uwb, []));
+  const q2 = await quietState(us);
+  check('quiet hiding is not noticed, walls are removed', () => assert.deepEqual(q2, QUIET_OK));
   // pick an ad inside an iframe, the way a user would
   await up.goto('http://news.test.com/pick'); await up.waitForTimeout(200);
   const shown = () => up.evaluate(() => ['frameAd', 'keep'].map(i => getComputedStyle(document.getElementById(i)).display));

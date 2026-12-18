@@ -32,6 +32,7 @@
     const mode = s.mode || 'balanced';
     const stealth = s.stealth !== false && !covers(s.stealthOff);
     let boxes = false;
+    const quiet = new Set(), popups = [];
     const own = new Set(), hide = new Set(), remove = new Set(), scripts = new Set();
 
     // user rules from the element picker: always on (the user asked for them)
@@ -43,6 +44,8 @@
         const r = self.MAGEN_SITE_RULES?.[sfx];
         if (r) {
           boxes ||= !!r.boxes;
+          (r.quiet || []).forEach(x => quiet.add(x));
+          popups.push(...(r.popups || []));
           (r.hide || []).forEach(x => hide.add(x));
           (r.remove || []).forEach(x => remove.add(x));
           (r.scripts || []).forEach(x => scripts.add(x));
@@ -54,8 +57,11 @@
 
     let listed = [...hide].filter(validSelector);
     if (stealth) listed = listed.filter(x => !BAIT_CLASS.test(x)).map(spareBaits);
-    const active = [...[...own].filter(validSelector), ...listed];
-    applyHide(active);
+    const picked = [...own].filter(validSelector);
+    const silent = [...quiet].filter(validSelector);
+    const active = [...(quiet.size ? [] : picked), ...listed];
+    applyHide(active, quiet.size ? [...silent, ...picked] : []);
+    if (stealth || popups.length) self.MAGEN_QUIET.start(popups); else self.MAGEN_QUIET.stop();
     if (boxes) self.MAGEN_BOXES.start(); else self.MAGEN_BOXES.stop();
     startEngine([...remove].filter(validSelector), [...scripts]);
     log('active on', HOST, { mode, stealth, hide: active.length, remove: remove.size, scripts: scripts.size });
@@ -65,6 +71,7 @@
   function teardown() {
     setCss('');
     self.MAGEN_BOXES.stop();
+    self.MAGEN_QUIET.stop();
     if (observer) { observer.disconnect(); observer = null; }
   }
 
@@ -74,9 +81,9 @@
     css = next;
   }
 
-  function applyHide(selectors) {
+  function applyHide(selectors, silent) {
     // one rule per selector so a single bad selector can't invalidate the rest
-    setCss(selectors.map(sel => `${sel}{display:none!important}`).join('\n'));
+    setCss([...selectors.map(sel => `${sel}{display:none!important}`), self.MAGEN_QUIET.css(silent)].join('\n').trim());
   }
 
   function startEngine(removeSel, scriptPatterns) {

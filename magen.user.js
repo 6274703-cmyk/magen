@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.3.1
+// @version      1.4.0
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -341,6 +341,8 @@ const self = {};
 //   hide    : selectors hidden with display:none (CSS, no flash)
 //   remove  : selectors whose elements are removed as they appear (MutationObserver)
 //   boxes   : true = also hide picture/frame boxes that have an X to close them (boxes.js)
+//   quiet   : like hide, for sites that check their ads; also makes the user's own picks quiet
+//   popups  : ad windows to close with their own button once it is enabled
 //   scripts : substrings; an injected <script> whose src or text contains one is removed (best effort)
 // Selectors below were taken from the Cleaner And Helper extension; verify them on the live
 // sites - any site redesign can break them. Applied in Balanced and Aggressive modes only.
@@ -352,6 +354,11 @@ self.MAGEN_GENERIC = [
 ];
 
 self.MAGEN_SITE_RULES = {
+  // Checks that its own ads are displayed, so they are only made transparent (quiet.js).
+  'hagizra.news': {
+    quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"])'],
+    popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"])']
+  },
   'jdn.co.il': {
     boxes: true,
     hide: ["div[id^='advads']", "ul[id^='advads']", "div[id^='div-gpt-ad']", '.jdn-pirsum',
@@ -449,6 +456,68 @@ self.MAGEN_BOXES = (() => {
       for (const [el, d] of hidden) el.style.display = d;
       hidden.clear();
     }
+  };
+})();
+
+// For sites that check whether their own ads are still on the page.
+//  * quiet hiding: the ad is transparent but keeps its place, size and computed visibility
+//  * ad pop-ups are closed with their own button as soon as the site enables it
+//  * "turn off your ad blocker" windows are removed (any site)
+self.MAGEN_QUIET = (() => {
+  const NAMES = [/ublock/i, /adblock(?! ?plus)/i, /adblock ?plus/i, /adguard/i, /\bbrave\b/i, /ghostery/i, /חוסם (?:ה)?פרסומות/, /ad ?blocker/i, /allowlist|whitelist|רשימת (?:ה)?החרגות/i];
+  const WINDOWS = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog,body > div,body > div > div';
+  let observer = null, timer = 0, popups = [];
+  const closed = new WeakSet();
+
+  function closePopups() {
+    for (const sel of popups) for (const box of document.querySelectorAll(sel)) {
+      const b = box.querySelector('button');
+      if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || closed.has(b)) continue;
+      closed.add(b);
+      b.click();
+    }
+  }
+
+  // A floating window, short, with a button, that names at least two blockers or settings.
+  const isWall = el => {
+    const text = el.textContent;
+    return text.length > 40 && text.length < 2500 && NAMES.filter(n => n.test(text)).length >= 2 && el.querySelector('button,a');
+  };
+  const floats = el => getComputedStyle(el).position === 'fixed' || el.matches('dialog[open]');
+  function removeWalls() {
+    for (const el of document.querySelectorAll(WINDOWS)) {
+      if (el.dataset.magen === 'wall' || !isWall(el)) continue;
+      let top = null;
+      for (let a = el; a && a !== document.body; a = a.parentElement) if (floats(a) && isWall(a)) top = a;
+      if (!top) continue;
+      top.dataset.magen = 'wall';
+      top.style.setProperty('display', 'none', 'important');
+      // the dimming layer is often a sibling: full window, fixed, no content
+      for (const s of top.parentElement.children) {
+        if (s === top || !floats(s) || s.textContent.trim() || s.querySelector('img,video,iframe,input,button')) continue;
+        const r = s.getBoundingClientRect();
+        if (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.95) s.style.setProperty('display', 'none', 'important');
+      }
+      for (const s of [document.documentElement, document.body]) {
+        const c = getComputedStyle(s);
+        if (/hidden|clip/.test(c.overflowY)) s.style.setProperty('overflow', 'auto', 'important');
+        if (c.pointerEvents === 'none') s.style.setProperty('pointer-events', 'auto', 'important');
+      }
+      document.querySelectorAll('[inert]').forEach(x => x.removeAttribute('inert'));
+    }
+  }
+  const run = () => { timer = 0; if (document.body) { closePopups(); removeWalls(); } };
+
+  return {
+    css: sels => sels.map(s => `${s}{filter:opacity(0)!important}`).join('\n'),
+    start(popupSelectors = []) {
+      popups = popupSelectors;
+      if (observer) return;
+      observer = new MutationObserver(() => { timer ||= setTimeout(run, 200); });
+      observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'open'] });
+      timer ||= setTimeout(run, 200);
+    },
+    stop() { observer?.disconnect(); observer = null; clearTimeout(timer); timer = 0; }
   };
 })();
 
@@ -893,11 +962,14 @@ if (document.documentElement) handle(document.documentElement);
 // --- hiding
 const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).join(',');
 const sheet = new window.CSSStyleSheet();
+const quiet = all('quiet');
 const refreshHiding = () => sheet.replaceSync([
-  ...mine.get().map(s => `${s}{display:none!important}`), // picked by the user: exactly as chosen
+  // picked by the user: exactly as chosen
+  quiet.length ? self.MAGEN_QUIET.css([...quiet, ...mine.get()]) : mine.get().map(s => `${s}{display:none!important}`).join('\n'),
   ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
 ].join('\n'));
 refreshHiding();
+self.MAGEN_QUIET.start(all('popups'));
 if (rules.some(r => r.boxes)) self.MAGEN_BOXES.start();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 

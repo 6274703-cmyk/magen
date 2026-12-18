@@ -65,6 +65,8 @@ const GENERIC = self.MAGEN_GENERIC;
 
 ${read('content/boxes.js')}
 
+${read('content/quiet.js')}
+
 ${read('content/stealth.js')}
 
 ${read('content/video.js')}
