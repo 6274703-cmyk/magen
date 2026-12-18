@@ -17,7 +17,6 @@ export function buildUserscript() {
     filters: sets.flatMap(s => s.filters.filter(x => !x.types).map(x => x.f)),
     apis: [...APIS, ...VIDEO.filter(v => !v.from)].map(a => ({ f: a.f, to: name(a.to) })),
     sites: [...SITES, ...VIDEO.filter(v => v.from)].map(({ f, from }) => ({ f, from })),
-    generic: ['ins.adsbygoogle', 'div[id^="div-gpt-ad"]', 'iframe[id^="google_ads_iframe"]'],
     baitStyle: ['-999', '-1000', '-2000', '-3000', '-5000', 'height:1px', 'height: 1px']
   };
   const standIns = ['adsbygoogle', 'gpt', 'analytics', 'ima3']
@@ -62,6 +61,9 @@ ${standIns}
 const self = {};
 ${read('content/site-rules.js')}
 const SITE_RULES = self.MAGEN_SITE_RULES;
+const GENERIC = self.MAGEN_GENERIC;
+
+${read('content/boxes.js')}
 
 ${read('content/stealth.js')}
 

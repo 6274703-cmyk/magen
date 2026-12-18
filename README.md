@@ -39,6 +39,7 @@ lib/stealth-rules.js כללי התחליפים ורישום סקריפט מני�
 lib/storage.js       סכמת ההגדרות וברירות מחדל
 lib/i18n.js          עברית/אנגלית, RTL
 content/site-rules.js  סלקטורים לפי אתר (jdn, hm-news, kore, bahazit, prog)
+content/boxes.js       זיהוי באנרים לפי מבנה: תמונה או מסגרת עם כפתור X
 content/cosmetic.js    הסתרה + מנוע ההסרה
 content/stealth.js     רץ בדף לפני קוד האתר, מנטרל ספריות זיהוי
 content/video.js       דילוג על פרסומות וידאו לפי אתר

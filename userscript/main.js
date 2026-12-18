@@ -109,9 +109,10 @@ const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).join(',');
 const sheet = new window.CSSStyleSheet();
 const refreshHiding = () => sheet.replaceSync([
   ...mine.get().map(s => `${s}{display:none!important}`), // picked by the user: exactly as chosen
-  ...[...CONFIG.generic, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
+  ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
 ].join('\n'));
 refreshHiding();
+if (rules.some(r => r.boxes)) self.MAGEN_BOXES.start();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
 // --- menu: hide one specific ad. Choices are kept by Tampermonkey and survive script updates.

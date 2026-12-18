@@ -31,15 +31,18 @@
 
     const mode = s.mode || 'balanced';
     const stealth = s.stealth !== false && !covers(s.stealthOff);
+    let boxes = false;
     const own = new Set(), hide = new Set(), remove = new Set(), scripts = new Set();
 
     // user rules from the element picker: always on (the user asked for them)
     for (const sfx of suffixes) for (const sel of (s.customSelectors || {})[sfx] || []) own.add(sel);
 
     if (mode !== 'minimal') {
+      for (const sel of self.MAGEN_GENERIC || []) hide.add(sel);
       for (const sfx of suffixes) {
         const r = self.MAGEN_SITE_RULES?.[sfx];
         if (r) {
+          boxes ||= !!r.boxes;
           (r.hide || []).forEach(x => hide.add(x));
           (r.remove || []).forEach(x => remove.add(x));
           (r.scripts || []).forEach(x => scripts.add(x));
@@ -53,6 +56,7 @@
     if (stealth) listed = listed.filter(x => !BAIT_CLASS.test(x)).map(spareBaits);
     const active = [...[...own].filter(validSelector), ...listed];
     applyHide(active);
+    if (boxes) self.MAGEN_BOXES.start(); else self.MAGEN_BOXES.stop();
     startEngine([...remove].filter(validSelector), [...scripts]);
     log('active on', HOST, { mode, stealth, hide: active.length, remove: remove.size, scripts: scripts.size });
     scheduleReport(active);
@@ -60,6 +64,7 @@
 
   function teardown() {
     setCss('');
+    self.MAGEN_BOXES.stop();
     if (observer) { observer.disconnect(); observer = null; }
   }
 

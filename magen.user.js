@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.3.0
+// @version      1.3.1
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -62,6 +62,10 @@ const CONFIG = {
     "teads.tv",
     "adsafeprotected.com",
     "zedo.com",
+    "taboola.com",
+    "outbrain.com",
+    "revcontent.com",
+    "mgid.com",
     "advertising.jdn.co.il",
     "ext.kore.co.il",
     "media.aso1.net",
@@ -156,11 +160,6 @@ const CONFIG = {
         "kore.co.il"
       ]
     }
-  ],
-  "generic": [
-    "ins.adsbygoogle",
-    "div[id^=\"div-gpt-ad\"]",
-    "iframe[id^=\"google_ads_iframe\"]"
   ],
   "baitStyle": [
     "-999",
@@ -341,29 +340,52 @@ const self = {};
 // Per-site cosmetic rules. Keys are registrable domains (subdomains match too).
 //   hide    : selectors hidden with display:none (CSS, no flash)
 //   remove  : selectors whose elements are removed as they appear (MutationObserver)
+//   boxes   : true = also hide picture/frame boxes that have an X to close them (boxes.js)
 //   scripts : substrings; an injected <script> whose src or text contains one is removed (best effort)
 // Selectors below were taken from the Cleaner And Helper extension; verify them on the live
 // sites - any site redesign can break them. Applied in Balanced and Aggressive modes only.
+// Markers that mean "ad" on any site. Keep this list narrow: it also runs on mail and work sites.
+self.MAGEN_GENERIC = [
+  'ins.adsbygoogle', 'div[id^="div-gpt-ad"]', 'iframe[id^="google_ads_iframe"]',
+  'a[aria-label="פרסומת"]', 'a[title="פרסומת"]', 'a:has(> img[alt="פרסומת"])', 'iframe[title="פרסומת"]',
+  '[id^="taboola-"]', '.trc_related_container', '.OUTBRAIN'
+];
+
 self.MAGEN_SITE_RULES = {
   'jdn.co.il': {
-    hide: ["div[id^='advads']", "ul[id^='advads']", "div[id^='div-gpt-ad']", '.jdn-pirsum'],
+    boxes: true,
+    hide: ["div[id^='advads']", "ul[id^='advads']", "div[id^='div-gpt-ad']", '.jdn-pirsum',
+           // banners the site serves itself; paid links carry the site's own campaign tag
+           'a[href*="utm_source=jdn" i]', 'a[href*="utm_medium=banner" i]', 'a[href*="#advertiseNow"]', 'a[href*="jbh.org.il/go/"]'],
     remove: [],
     scripts: ['advads', 'fortcdn.com']
   },
   'hm-news.co.il': {
+    boxes: true,
     hide: ['#sticky_banner_left', '#sticky_banner_right', '#sticky_banner_bottom_desktop',
-           '#sticky_banner_bottom_desktop_btn2', 'div.elementor-widget-html[id^=sticky_banner]'],
+           '#sticky_banner_bottom_desktop_btn2', 'div.elementor-widget-html[id^=sticky_banner]',
+           // every ad links through track.hm-news.co.il: hide the link, its box, and promoted cards.
+           // The :not() parts keep real articles that merely contain an ad.
+           'a[href*="//track.hm-news.co.il/"]',
+           ':has(> a[href*="//track.hm-news.co.il/"]):not(:has(article, h1, p ~ p)):not(body)',
+           'article:has(a[href*="//track.hm-news.co.il/"]):not(:has(h1, p ~ p ~ p))'],
     remove: [],
     scripts: []
   },
   'kore.co.il': {
-    hide: ['#bottomFixed'],
+    boxes: true,
+    hide: ['#bottomFixed', 'a[href*="utm_medium=banner" i]', 'a[href*="clicka1.co.il"]',
+           // promoted cards, and whole sections that hold nothing but promoted cards
+           'article:has(a[href*="Utype=capsule" i]):not(:has(h1))',
+           'div:has(article a[href*="Utype=capsule" i]):not(:has(h1, article a:not([href*="Utype=capsule" i]), article p ~ p ~ p))'],
     remove: [],
     scripts: []
   },
   'bahazit.co.il': {
+    boxes: true,
     hide: ['.bahazitleft-side', '.bahazitright-side', '.bahazitfixed-footer', '.bahazithead',
-           '.elementor-element-7c14956', 'div[data-advadstrackid]'],
+           '.elementor-element-7c14956', 'div[data-advadstrackid]',
+           'a[href*="utm_medium=banner" i]', 'a[href*="charidy.com/"]:has(img)'],
     remove: [],
     scripts: ['advads']
   },
@@ -375,6 +397,60 @@ self.MAGEN_SITE_RULES = {
   }
 };
 const SITE_RULES = self.MAGEN_SITE_RULES;
+const GENERIC = self.MAGEN_GENERIC;
+
+// Finds ad boxes that have no telling link, class or id: a picture or frame with a small "X" to
+// close it, and no other text. Used only on sites marked `boxes: true` in site-rules.js.
+self.MAGEN_BOXES = (() => {
+  const CLOSE = /^[xX×✕✖]$/;
+  const CONTENT = 'article,h1,h2,h3,h4,p,form,input,textarea,nav,header,main';
+  const hidden = new Map(); // element -> previous inline display
+  let observer = null, timer = 0;
+
+  const isBox = el => el && el !== document.body && el !== document.documentElement
+    && el.querySelector('iframe,img,video') && !el.querySelector(CONTENT) && el.textContent.replace(/\s+/g, '').length <= 3;
+
+  // Photo viewers also have a picture and an X, but they fill the window. Invisible boxes are left for later.
+  function looksLikeBanner(el) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 100 || r.height < 40) return false;
+    return !(r.width > innerWidth * 0.8 && r.height > innerHeight * 0.6);
+  }
+
+  function scan() {
+    timer = 0;
+    if (!document.body) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = [];
+    for (let n; (n = walker.nextNode());) if (n.data.length < 20 && CLOSE.test(n.data.trim())) found.push(n.parentElement);
+    for (const x of found) {
+      if (!x || [...hidden.keys()].some(h => h.contains(x))) continue;
+      let el = x;
+      for (let i = 0; i < 4 && el && !isBox(el); i++) el = el.parentElement;
+      if (!isBox(el) || !looksLikeBanner(el)) continue;
+      hidden.set(el, el.style.display);
+      el.style.setProperty('display', 'none', 'important');
+    }
+  }
+  const schedule = () => { timer ||= setTimeout(scan, 150); };
+
+  return {
+    start() {
+      if (observer) return;
+      observer = new MutationObserver(schedule);
+      observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+      addEventListener('load', schedule, true); // pictures and frames get their size when they load
+      schedule();
+    },
+    stop() {
+      observer?.disconnect(); observer = null;
+      clearTimeout(timer); timer = 0;
+      removeEventListener('load', schedule, true);
+      for (const [el, d] of hidden) el.style.display = d;
+      hidden.clear();
+    }
+  };
+})();
 
 // Magen stealth, page world, document_start (registered by background.js).
 // Neutralises detection that does not depend on a network request.
@@ -819,9 +895,10 @@ const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).join(',');
 const sheet = new window.CSSStyleSheet();
 const refreshHiding = () => sheet.replaceSync([
   ...mine.get().map(s => `${s}{display:none!important}`), // picked by the user: exactly as chosen
-  ...[...CONFIG.generic, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
+  ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
 ].join('\n'));
 refreshHiding();
+if (rules.some(r => r.boxes)) self.MAGEN_BOXES.start();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
 // --- menu: hide one specific ad. Choices are kept by Tampermonkey and survive script updates.

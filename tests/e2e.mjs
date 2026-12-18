@@ -81,13 +81,33 @@ const PARSER_PAGE = `<!doctype html><body><script>window.st = '';</script>
 
 const PICK_PAGE = `<!doctype html><body style="margin:0"><iframe id="frameAd" src="http://v.test.com/csp" style="display:block;border:0;width:300px;height:120px"></iframe><p id="keep">article</p>`;
 
+// banner markup as seen on the live sites; ids starting with "ad" must vanish, "ok" must stay
+const T = 'https://track.hm-news.co.il/click?_d=x';
+const CAP = '/viewArticle/1?Utype=capsule';
+// kore: boxes without links. The photo viewer (full window) and a hidden one must survive.
+const KORE_PAGE = `<!doctype html><body style="margin:0"><h1 id="ok1">site</h1>
+<div id="ad1" style="position:fixed;left:0;top:50px;width:150px;height:600px"><div><iframe style="width:150px;height:600px"></iframe></div><div>X</div></div>
+<div style="position:fixed;bottom:0"><div id="ad2"><img style="width:900px;height:80px"><span>X</span></div></div>
+<section id="ok2"><article id="ok3"><a href="/viewArticle/2">news</a><h3>n</h3><img></article><article id="ad3"><a href="${CAP}">promo</a></article></section>
+<div id="ad4"><h2>מקודם</h2><article><a href="${CAP}">p</a></article><article><a href="${CAP}">p</a></article></div>
+<div id="ok4" style="position:fixed;inset:0"><img style="width:100%;height:100%"><b>X</b></div>
+<script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div id="ad5"><img style="width:728px;height:90px"><i>×</i></div>'), 100)</script>`;
+const JDN_PAGE = `<!doctype html><body><a id="ad1" aria-label="פרסומת" href="https://shop.test/?x=1">b</a>
+<a id="ad2" href="https://shop.test/?utm_source=JDN&utm_medium=b">b</a><div id="taboola-feed"><p id="ad3">t</p></div>
+<div id="ok1"><a id="ok2" href="https://www.jdn.co.il/news/1/">news</a></div>`;
+const HM_PAGE = `<!doctype html><body><main id="ok1"><div id="ad1"><a href="${T}"></a><iframe></iframe></div>
+<article id="ad2"><a href="${T}">p</a><div><h3><a href="${T}">t</a></h3><p>promo</p></div></article>
+<article id="ok2"><a href="/1/">x</a><h3>news</h3><p>text</p></article></main>
+<article id="ok3"><h1>story</h1><p>a</p><div id="ad3"><a href="${T}">b</a></div><p id="ok4">b</p><p>c</p></article>
+<div id="ok5"><p>a</p><a id="ad4" href="${T}">b</a><p>b</p></div>`;
+
 const hits = [];
 const server = createServer((q, s) => {
   hits.push(q.headers.host + q.url);
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
-  s.setHeader('content-type', 'text/html');
+  s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -106,6 +126,16 @@ const videoState = async context => {
   }));
   await p.close();
   return r;
+};
+const wrongBanners = async context => {
+  const p = await context.newPage(), wrong = [];
+  for (const h of ['www.jdn.co.il', 'hm-news.co.il', 'www.kore.co.il']) {
+    await p.goto(`http://${h}/banners`); await p.waitForTimeout(800);
+    wrong.push(...await p.evaluate(() => [...document.querySelectorAll('[id^=ad],[id^=ok]')]
+      .filter(e => e.checkVisibility() === e.id.startsWith('ad')).map(e => location.hostname + ' ' + e.id)));
+  }
+  await p.close();
+  return wrong;
 };
 const VIDEO_OK = { ima: 'content', videos: ['http://v.test.com/own.mp4', 'http://v.test.com/content.mp4'], left: ['odd'] };
 let failed = 0;
@@ -153,6 +183,9 @@ try {
 
   const vid = await videoState(ctx); show(vid);
   check('video ads are skipped, unknown players are left alone', () => assert.deepEqual(vid, VIDEO_OK));
+
+  const wb = await wrongBanners(ctx);
+  check('site banners hidden, articles kept', () => assert.deepEqual(wb, []));
 
   await send({ type: 'toggleStealth', host: 'test.com', enabled: false });
   const c = await visit('http://news.test.com/'); show(c);
@@ -215,6 +248,8 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   check('same when a network filter blocks them first', () => assert.deepEqual(p2, WANT));
   const uv = await videoState(us); show(uv);
   check('video ads are skipped', () => assert.deepEqual(uv, VIDEO_OK));
+  const uwb = await wrongBanners(us);
+  check('site banners hidden, articles kept', () => assert.deepEqual(uwb, []));
   // pick an ad inside an iframe, the way a user would
   await up.goto('http://news.test.com/pick'); await up.waitForTimeout(200);
   const shown = () => up.evaluate(() => ['frameAd', 'keep'].map(i => getComputedStyle(document.getElementById(i)).display));
