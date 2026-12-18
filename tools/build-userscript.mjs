@@ -52,6 +52,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
+const VERSION = '${version}';
 const CONFIG = ${JSON.stringify(config, null, 2)};
 
 const STAND_INS = {
@@ -91,6 +92,8 @@ ${indent(read('content/picker.js'))}
 }
 
 ${read('userscript/main.js')}
+
+${read('userscript/report.js')}
 })(unsafeWindow);
 `;
 }

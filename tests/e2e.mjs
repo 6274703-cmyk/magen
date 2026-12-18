@@ -295,6 +295,15 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   const later = await shown();
   await up.evaluate(() => menu['העתקת כל ההסתרות שלי']());
   const copied = await up.evaluate(() => window.copied);
+  await up.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div class="samBannerUnit"><a href="https://shop.test/p?user=77"><img></a>SECRET</div>');
+    menu['העתקת דוח פרסומות מהדף הזה']();
+  });
+  const report = await up.evaluate(() => window.copied);
+  check('ad report has structure but no text or query strings', () => {
+    assert.match(report, /link https:\/\/shop\.test\/p \| .*samBannerUnit/); assert.match(report, /frame .*iframe#frameAd/);
+    assert.ok(!/SECRET|user=77|article/.test(report), report);
+  });
   await up.evaluate(() => menu['ביטול ההסתרה האחרונה באתר הזה']());
   const undone = await shown();
   check('picked ad is hidden, stays hidden, and can be undone', () => {

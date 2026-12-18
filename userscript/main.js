@@ -122,6 +122,10 @@ document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 if (window.top === window) {
   GM_registerMenuCommand('בחירת פרסומת להסתרה', openPicker);
   GM_registerMenuCommand('ביטול ההסתרה האחרונה באתר הזה', () => { mine.set(mine.get().slice(0, -1)); refreshHiding(); });
+  GM_registerMenuCommand('העתקת דוח פרסומות מהדף הזה', () => {
+    GM_setClipboard(buildReport(VERSION));
+    alert('הדוח הועתק. אפשר להדביק אותו ל-Claude.\nהוא כולל את מבנה הדף וכתובות, בלי הטקסט שבדף.');
+  });
   GM_registerMenuCommand('העתקת כל ההסתרות שלי', () => {
     const lines = GM_listValues().filter(k => k.startsWith('hide:')).flatMap(k => GM_getValue(k, []).map(s => `${k.slice(5)}##${s}`));
     if (lines.length) GM_setClipboard(lines.join('\n'));
