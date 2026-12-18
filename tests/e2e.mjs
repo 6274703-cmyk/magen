@@ -79,13 +79,15 @@ const PARSER_PAGE = `<!doctype html><body><script>window.st = '';</script>
 <script src="http://cdn.clean.com/lib.js"></script>
 <iframe src="http://cdn.adnxs.com/frame"></iframe><ins class="adsbygoogle" id="i" style="display:block;height:50px">x</ins>`;
 
+const PICK_PAGE = `<!doctype html><body style="margin:0"><iframe id="frameAd" src="http://v.test.com/csp" style="display:block;border:0;width:300px;height:120px"></iframe><p id="keep">article</p>`;
+
 const hits = [];
 const server = createServer((q, s) => {
   hits.push(q.headers.host + q.url);
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -182,9 +184,12 @@ try {
   console.log('userscript');
   const browser = await chromium.launch({ ...launch, args });
   const us = await browser.newContext();
-  await us.addInitScript(`const unsafeWindow = window, GM_getValue = (k, d) => d, GM_setValue = () => {}, GM_registerMenuCommand = () => {};
+  await us.addInitScript(`const unsafeWindow = window, GM_getValue = (k, d) => JSON.parse(localStorage.getItem(k)) ?? d,
+  GM_setValue = (k, v) => localStorage.setItem(k, JSON.stringify(v)), GM_listValues = () => Object.keys(localStorage),
+  GM_setClipboard = t => { window.copied = t; }, GM_registerMenuCommand = (n, f) => { (window.menu ||= {})[n] = f; };
 ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   const up = await us.newPage();
+  up.on('dialog', d => d.accept());
   const uerr = []; up.on('pageerror', e => uerr.push(String(e)));
   for (const path of ['', 'csp']) {
     hits.length = 0;
@@ -210,6 +215,25 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   check('same when a network filter blocks them first', () => assert.deepEqual(p2, WANT));
   const uv = await videoState(us); show(uv);
   check('video ads are skipped', () => assert.deepEqual(uv, VIDEO_OK));
+  // pick an ad inside an iframe, the way a user would
+  await up.goto('http://news.test.com/pick'); await up.waitForTimeout(200);
+  const shown = () => up.evaluate(() => ['frameAd', 'keep'].map(i => getComputedStyle(document.getElementById(i)).display));
+  await up.evaluate(() => menu['בחירת פרסומת להסתרה']()); await up.waitForTimeout(100);
+  await up.mouse.move(100, 60); await up.mouse.click(100, 60); await up.waitForTimeout(100);
+  if (process.env.SHOT) await up.screenshot({ path: process.env.SHOT });
+  // the panel sits in a closed shadow root: reach Save by keyboard (selector box, then Save)
+  await up.keyboard.press('Tab'); await up.keyboard.press('Tab'); await up.keyboard.press('Enter'); await up.waitForTimeout(1200);
+  const now = await shown();
+  await up.reload(); await up.waitForTimeout(200);
+  const later = await shown();
+  await up.evaluate(() => menu['העתקת כל ההסתרות שלי']());
+  const copied = await up.evaluate(() => window.copied);
+  await up.evaluate(() => menu['ביטול ההסתרה האחרונה באתר הזה']());
+  const undone = await shown();
+  check('picked ad is hidden, stays hidden, and can be undone', () => {
+    assert.deepEqual(now, ['none', 'block']); assert.deepEqual(later, ['none', 'block']);
+    assert.equal(copied, 'news.test.com###frameAd'); assert.deepEqual(undone, ['block', 'block']);
+  });
   check('no page errors', () => assert.deepEqual(uerr, []));
   await browser.close();
 } finally { await ctx.close(); server.close(); rmSync(profile, { recursive: true, force: true }); }

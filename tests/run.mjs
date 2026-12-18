@@ -108,6 +108,7 @@ test('video rules are valid and separate from stealth ids', () => {
 });
 test('magen.user.js is up to date (node tools/build-userscript.mjs)', () => {
   assert.equal(read('magen.user.js').replace(/\r\n/g, '\n'), buildUserscript());
+  new Function(buildUserscript()); // must at least parse
 });
 test('stand-ins only cover what the mode blocks', () => {
   const filters = buildStealthRules('minimal').map(r => r.condition.urlFilter);

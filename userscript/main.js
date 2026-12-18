@@ -107,5 +107,20 @@ if (document.documentElement) handle(document.documentElement);
 // --- hiding
 const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).join(',');
 const sheet = new window.CSSStyleSheet();
-sheet.replaceSync([...CONFIG.generic, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`).join('\n'));
+const refreshHiding = () => sheet.replaceSync([
+  ...mine.get().map(s => `${s}{display:none!important}`), // picked by the user: exactly as chosen
+  ...[...CONFIG.generic, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
+].join('\n'));
+refreshHiding();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+
+// --- menu: hide one specific ad. Choices are kept by Tampermonkey and survive script updates.
+if (window.top === window) {
+  GM_registerMenuCommand('בחירת פרסומת להסתרה', openPicker);
+  GM_registerMenuCommand('ביטול ההסתרה האחרונה באתר הזה', () => { mine.set(mine.get().slice(0, -1)); refreshHiding(); });
+  GM_registerMenuCommand('העתקת כל ההסתרות שלי', () => {
+    const lines = GM_listValues().filter(k => k.startsWith('hide:')).flatMap(k => GM_getValue(k, []).map(s => `${k.slice(5)}##${s}`));
+    if (lines.length) GM_setClipboard(lines.join('\n'));
+    alert(lines.length ? `הועתקו ${lines.length} הסתרות` : 'עדיין לא בחרת פרסומות להסתרה');
+  });
+}

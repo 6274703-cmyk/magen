@@ -31,28 +31,21 @@
     lang = pref === 'he' || pref === 'en' ? pref : (navigator.language || '').toLowerCase().startsWith('he') ? 'he' : 'en';
     active = true;
     buildUi();
-    ['mousemove', 'click', 'mousedown', 'mouseup', 'pointerdown', 'keydown'].forEach(ev =>
-      window.addEventListener(ev, onEvent, true));
+    window.addEventListener('keydown', onKey, true);
   }
 
   function stop() {
     active = false;
     clearPreview();
-    ['mousemove', 'click', 'mousedown', 'mouseup', 'pointerdown', 'keydown'].forEach(ev =>
-      window.removeEventListener(ev, onEvent, true));
+    window.removeEventListener('keydown', onKey, true);
     host?.remove(); host = shadow = hl = panel = null; current = null;
   }
 
-  const ours = e => e.composedPath().includes(host);
+  // A transparent layer takes the mouse, so ads inside iframes (which swallow their own events)
+  // can be picked too, and nothing on the page gets clicked by accident.
+  const under = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x !== host);
 
-  function onEvent(e) {
-    if (e.type === 'keydown') { if (e.key === 'Escape') { e.preventDefault(); stop(); } return; }
-    if (ours(e)) return;
-    e.stopPropagation();
-    if (e.type !== 'mousemove') e.preventDefault();
-    if (e.type === 'mousemove' && !current) outline(e.target);
-    if (e.type === 'click') choose(e.target);
-  }
+  function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(); } }
 
   function outline(el) {
     if (!el || el === document.documentElement || el === document.body) { hl.style.display = 'none'; return; }
@@ -148,6 +141,7 @@
     shadow.innerHTML = `
       <style>
         :host { all: initial; }
+        .layer { position: fixed; inset: 0; pointer-events: auto; cursor: crosshair; }
         .hl { position: fixed; display: none; pointer-events: none; outline: 2px solid #1d6b57; outline-offset: -1px;
               background: rgba(29,107,87,.18); }
         .panel { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); pointer-events: auto;
@@ -167,6 +161,7 @@
         button:focus-visible { outline: 2px solid #1d6b57; outline-offset: 2px; }
         [hidden] { display: none !important; }
       </style>
+      <div class="layer"></div>
       <div class="hl"></div>
       <div class="panel" dir="${lang === 'he' ? 'rtl' : 'ltr'}" role="dialog">
         <p class="hint">${T.hint}</p>
@@ -190,6 +185,9 @@
       input: shadow.querySelector('textarea'), count: shadow.querySelector('.count'),
       preview: shadow.querySelector('.preview'), undo: shadow.querySelector('.undo')
     };
+    const layer = shadow.querySelector('.layer');
+    layer.addEventListener('mousemove', e => { if (!current) outline(under(e)); });
+    layer.addEventListener('click', e => { clearPreview(); choose(under(e)); });
     ui.input.addEventListener('input', () => { clearPreview(); updateCount(); });
     shadow.querySelector('.save').addEventListener('click', save);
     ui.preview.addEventListener('click', preview);
