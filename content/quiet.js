@@ -47,12 +47,24 @@ self.MAGEN_QUIET = (() => {
   }
   const run = () => { timer = 0; if (document.body) { closePopups(); removeWalls(); } };
 
+  const STYLE = 'filter:opacity(0)!important';
+  // A new window is checked before it is painted, so it doesn't flash.
+  const addsWall = ms => ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && isWall(n)));
+
   return {
-    css: sels => sels.map(s => `${s}{filter:opacity(0)!important}`).join('\n'),
+    STYLE,
+    css: sels => sels.map(s => `${s}{${STYLE}}`).join('\n'),
+    // Frees the space of a side column: it leaves the layout and lies, transparent and at its full
+    // size, underneath the content.
+    columnCss: cols => cols.map(c => `${c.sel}{${STYLE};position:fixed!important;z-index:-1!important;`
+      + `top:${c.top}px!important;bottom:0!important;left:0!important;right:auto!important;width:${c.width}px!important}`).join('\n'),
     start(popupSelectors = []) {
       popups = popupSelectors;
       if (observer) return;
-      observer = new MutationObserver(() => { timer ||= setTimeout(run, 200); });
+      observer = new MutationObserver(ms => {
+        if (document.body && addsWall(ms)) removeWalls();
+        timer ||= setTimeout(run, 200);
+      });
       observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'open'] });
       timer ||= setTimeout(run, 200);
     },

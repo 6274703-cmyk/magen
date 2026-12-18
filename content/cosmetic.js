@@ -32,7 +32,7 @@
     const mode = s.mode || 'balanced';
     const stealth = s.stealth !== false && !covers(s.stealthOff);
     let boxes = false;
-    const quiet = new Set(), popups = [];
+    const quiet = new Set(), popups = [], columns = [];
     const own = new Set(), hide = new Set(), remove = new Set(), scripts = new Set();
 
     // user rules from the element picker: always on (the user asked for them)
@@ -46,6 +46,7 @@
           boxes ||= !!r.boxes;
           (r.quiet || []).forEach(x => quiet.add(x));
           popups.push(...(r.popups || []));
+          columns.push(...(r.columns || []));
           (r.hide || []).forEach(x => hide.add(x));
           (r.remove || []).forEach(x => remove.add(x));
           (r.scripts || []).forEach(x => scripts.add(x));
@@ -60,7 +61,8 @@
     const picked = [...own].filter(validSelector);
     const silent = [...quiet].filter(validSelector);
     const active = [...(quiet.size ? [] : picked), ...listed];
-    applyHide(active, quiet.size ? [...silent, ...picked] : []);
+    applyHide(active, quiet.size ? [...silent, ...picked] : [], columns);
+    self.MAGEN_PICK_STYLE = quiet.size ? self.MAGEN_QUIET.STYLE : '';
     if (stealth || popups.length) self.MAGEN_QUIET.start(popups); else self.MAGEN_QUIET.stop();
     if (boxes) self.MAGEN_BOXES.start(); else self.MAGEN_BOXES.stop();
     startEngine([...remove].filter(validSelector), [...scripts]);
@@ -81,9 +83,9 @@
     css = next;
   }
 
-  function applyHide(selectors, silent) {
+  function applyHide(selectors, silent, columns) {
     // one rule per selector so a single bad selector can't invalidate the rest
-    setCss([...selectors.map(sel => `${sel}{display:none!important}`), self.MAGEN_QUIET.css(silent)].join('\n').trim());
+    setCss([...selectors.map(sel => `${sel}{display:none!important}`), self.MAGEN_QUIET.css(silent), self.MAGEN_QUIET.columnCss(columns)].join('\n').trim());
   }
 
   function startEngine(removeSel, scriptPatterns) {

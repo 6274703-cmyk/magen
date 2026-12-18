@@ -6,14 +6,16 @@
   const TEXT = {
     he: {
       hint: 'לחצו על אלמנט בדף כדי לבחור אותו. Esc לביטול.',
-      selector: 'סלקטור', matches: n => `${n} התאמות`, parent: 'לאלמנט האב',
+      selector: 'סלקטור', matches: n => `${n} התאמות`, parent: 'לאלמנט האב', child: 'לאלמנט הבן', next: 'לשכן הבא',
+      noChild: 'אין אלמנט פנימי', noNext: 'אין שכן באותה רמה',
       preview: 'תצוגה מקדימה', undo: 'ביטול תצוגה', save: 'שמירה', cancel: 'ביטול',
       saved: 'הכלל נשמר', invalid: 'הסלקטור אינו תקין', broad: 'הסלקטור כולל את כל הדף ולכן לא יישמר',
       failed: 'השמירה נכשלה'
     },
     en: {
       hint: 'Click an element on the page to select it. Press Esc to cancel.',
-      selector: 'Selector', matches: n => `${n} match${n === 1 ? '' : 'es'}`, parent: 'Select parent',
+      selector: 'Selector', matches: n => `${n} match${n === 1 ? '' : 'es'}`, parent: 'Select parent', child: 'Select child', next: 'Next sibling',
+      noChild: 'No inner element', noNext: 'No sibling at this level',
       preview: 'Preview', undo: 'Undo preview', save: 'Save', cancel: 'Cancel',
       saved: 'Rule saved', invalid: 'This selector is not valid', broad: 'This selector matches the whole page and will not be saved',
       failed: 'Could not save'
@@ -61,6 +63,32 @@
     setSelector(selectorFor(el));
   }
 
+  // Moving around the tree. Going up remembers the way, so going down returns to the same element;
+  // otherwise "child" means the largest one, and "next" cycles through its neighbours.
+  const cameFrom = new WeakMap();
+  const area = el => { const r = el.getBoundingClientRect(); return r.width * r.height; };
+  const inner = el => [...(el?.children || [])].filter(c => area(c) > 0);
+  function move(to, missing) {
+    if (!to) return flash(missing, true);
+    clearPreview();
+    choose(to);
+  }
+  function toParent() {
+    const p = current?.parentElement;
+    if (!p || p === document.body || p === document.documentElement) return;
+    cameFrom.set(p, current);
+    move(p);
+  }
+  function toChild() {
+    const back = cameFrom.get(current);
+    const kids = inner(current);
+    move(kids.includes(back) ? back : kids.sort((a, b) => area(b) - area(a))[0], TEXT[lang].noChild);
+  }
+  function toNext() {
+    const all = inner(current?.parentElement);
+    move(all.length > 1 ? all[(all.indexOf(current) + 1) % all.length] : null, TEXT[lang].noNext);
+  }
+
   function setSelector(sel) {
     ui.input.value = sel;
     updateCount();
@@ -70,7 +98,10 @@
 
   function updateCount() {
     const list = matchesOf(ui.input.value.trim());
-    ui.count.textContent = list ? TEXT[lang].matches(list.length) : TEXT[lang].invalid;
+    const el = list?.length === 1 ? list[0] : null;
+    const r = el?.getBoundingClientRect();
+    ui.count.textContent = !list ? TEXT[lang].invalid
+      : TEXT[lang].matches(list.length) + (r ? ` · \u2066${el.tagName.toLowerCase()} ${Math.round(r.width)}×${Math.round(r.height)}\u2069` : '');
     ui.count.dataset.bad = list ? '' : '1';
   }
 
@@ -112,7 +143,8 @@
     if (!matchesOf(sel)) return;
     clearPreview();
     previewSheet = new CSSStyleSheet();
-    previewSheet.replaceSync(`${sel}{display:none!important}`);
+    // on sites that check their ads, a preview must not give the hiding away
+    previewSheet.replaceSync(`${sel}{${self.MAGEN_PICK_STYLE || 'display:none!important'}}`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, previewSheet];
     ui.undo.hidden = false; ui.preview.hidden = true;
   }
@@ -174,6 +206,8 @@
             <button class="preview">${T.preview}</button>
             <button class="undo" hidden>${T.undo}</button>
             <button class="parent">${T.parent}</button>
+            <button class="child">${T.child}</button>
+            <button class="next">${T.next}</button>
             <button class="cancel">${T.cancel}</button>
           </div>
         </div>
@@ -193,9 +227,9 @@
     ui.preview.addEventListener('click', preview);
     ui.undo.addEventListener('click', clearPreview);
     shadow.querySelector('.cancel').addEventListener('click', stop);
-    shadow.querySelector('.parent').addEventListener('click', () => {
-      if (current?.parentElement && current.parentElement !== document.body) { clearPreview(); choose(current.parentElement); }
-    });
+    shadow.querySelector('.parent').addEventListener('click', toParent);
+    shadow.querySelector('.child').addEventListener('click', toChild);
+    shadow.querySelector('.next').addEventListener('click', toNext);
     document.documentElement.appendChild(host);
   }
 

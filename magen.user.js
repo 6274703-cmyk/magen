@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.4.1
+// @version      1.5.0
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -29,7 +29,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -343,6 +343,7 @@ const self = {};
 //   remove  : selectors whose elements are removed as they appear (MutationObserver)
 //   boxes   : true = also hide picture/frame boxes that have an X to close them (boxes.js)
 //   quiet   : like hide, for sites that check their ads; also makes the user's own picks quiet
+//   columns : side columns to take out of the layout quietly
 //   popups  : ad windows to close with their own button once it is enabled
 //   scripts : substrings; an injected <script> whose src or text contains one is removed (best effort)
 // Selectors below were taken from the Cleaner And Helper extension; verify them on the live
@@ -358,6 +359,8 @@ self.MAGEN_SITE_RULES = {
   // Checks that its own ads are displayed, so they are only made transparent (quiet.js).
   'hagizra.news': {
     quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"])'],
+    // the ad column on the left, recognised by its "advertise here" mail link even between ads
+    columns: [{ sel: 'aside:has(a[href^="/api/r/"], a[href*="mail.google.com/mail/"])', top: 64, width: 342 }],
     popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"])']
   },
   'jdn.co.il': {
@@ -509,12 +512,24 @@ self.MAGEN_QUIET = (() => {
   }
   const run = () => { timer = 0; if (document.body) { closePopups(); removeWalls(); } };
 
+  const STYLE = 'filter:opacity(0)!important';
+  // A new window is checked before it is painted, so it doesn't flash.
+  const addsWall = ms => ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && isWall(n)));
+
   return {
-    css: sels => sels.map(s => `${s}{filter:opacity(0)!important}`).join('\n'),
+    STYLE,
+    css: sels => sels.map(s => `${s}{${STYLE}}`).join('\n'),
+    // Frees the space of a side column: it leaves the layout and lies, transparent and at its full
+    // size, underneath the content.
+    columnCss: cols => cols.map(c => `${c.sel}{${STYLE};position:fixed!important;z-index:-1!important;`
+      + `top:${c.top}px!important;bottom:0!important;left:0!important;right:auto!important;width:${c.width}px!important}`).join('\n'),
     start(popupSelectors = []) {
       popups = popupSelectors;
       if (observer) return;
-      observer = new MutationObserver(() => { timer ||= setTimeout(run, 200); });
+      observer = new MutationObserver(ms => {
+        if (document.body && addsWall(ms)) removeWalls();
+        timer ||= setTimeout(run, 200);
+      });
       observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'open'] });
       timer ||= setTimeout(run, 200);
     },
@@ -656,14 +671,16 @@ function openPicker() {
     const TEXT = {
       he: {
         hint: 'לחצו על אלמנט בדף כדי לבחור אותו. Esc לביטול.',
-        selector: 'סלקטור', matches: n => `${n} התאמות`, parent: 'לאלמנט האב',
+        selector: 'סלקטור', matches: n => `${n} התאמות`, parent: 'לאלמנט האב', child: 'לאלמנט הבן', next: 'לשכן הבא',
+        noChild: 'אין אלמנט פנימי', noNext: 'אין שכן באותה רמה',
         preview: 'תצוגה מקדימה', undo: 'ביטול תצוגה', save: 'שמירה', cancel: 'ביטול',
         saved: 'הכלל נשמר', invalid: 'הסלקטור אינו תקין', broad: 'הסלקטור כולל את כל הדף ולכן לא יישמר',
         failed: 'השמירה נכשלה'
       },
       en: {
         hint: 'Click an element on the page to select it. Press Esc to cancel.',
-        selector: 'Selector', matches: n => `${n} match${n === 1 ? '' : 'es'}`, parent: 'Select parent',
+        selector: 'Selector', matches: n => `${n} match${n === 1 ? '' : 'es'}`, parent: 'Select parent', child: 'Select child', next: 'Next sibling',
+        noChild: 'No inner element', noNext: 'No sibling at this level',
         preview: 'Preview', undo: 'Undo preview', save: 'Save', cancel: 'Cancel',
         saved: 'Rule saved', invalid: 'This selector is not valid', broad: 'This selector matches the whole page and will not be saved',
         failed: 'Could not save'
@@ -711,6 +728,32 @@ function openPicker() {
       setSelector(selectorFor(el));
     }
 
+    // Moving around the tree. Going up remembers the way, so going down returns to the same element;
+    // otherwise "child" means the largest one, and "next" cycles through its neighbours.
+    const cameFrom = new WeakMap();
+    const area = el => { const r = el.getBoundingClientRect(); return r.width * r.height; };
+    const inner = el => [...(el?.children || [])].filter(c => area(c) > 0);
+    function move(to, missing) {
+      if (!to) return flash(missing, true);
+      clearPreview();
+      choose(to);
+    }
+    function toParent() {
+      const p = current?.parentElement;
+      if (!p || p === document.body || p === document.documentElement) return;
+      cameFrom.set(p, current);
+      move(p);
+    }
+    function toChild() {
+      const back = cameFrom.get(current);
+      const kids = inner(current);
+      move(kids.includes(back) ? back : kids.sort((a, b) => area(b) - area(a))[0], TEXT[lang].noChild);
+    }
+    function toNext() {
+      const all = inner(current?.parentElement);
+      move(all.length > 1 ? all[(all.indexOf(current) + 1) % all.length] : null, TEXT[lang].noNext);
+    }
+
     function setSelector(sel) {
       ui.input.value = sel;
       updateCount();
@@ -720,7 +763,10 @@ function openPicker() {
 
     function updateCount() {
       const list = matchesOf(ui.input.value.trim());
-      ui.count.textContent = list ? TEXT[lang].matches(list.length) : TEXT[lang].invalid;
+      const el = list?.length === 1 ? list[0] : null;
+      const r = el?.getBoundingClientRect();
+      ui.count.textContent = !list ? TEXT[lang].invalid
+        : TEXT[lang].matches(list.length) + (r ? ` · \u2066${el.tagName.toLowerCase()} ${Math.round(r.width)}×${Math.round(r.height)}\u2069` : '');
       ui.count.dataset.bad = list ? '' : '1';
     }
 
@@ -762,7 +808,8 @@ function openPicker() {
       if (!matchesOf(sel)) return;
       clearPreview();
       previewSheet = new CSSStyleSheet();
-      previewSheet.replaceSync(`${sel}{display:none!important}`);
+      // on sites that check their ads, a preview must not give the hiding away
+      previewSheet.replaceSync(`${sel}{${self.MAGEN_PICK_STYLE || 'display:none!important'}}`);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, previewSheet];
       ui.undo.hidden = false; ui.preview.hidden = true;
     }
@@ -824,6 +871,8 @@ function openPicker() {
               <button class="preview">${T.preview}</button>
               <button class="undo" hidden>${T.undo}</button>
               <button class="parent">${T.parent}</button>
+              <button class="child">${T.child}</button>
+              <button class="next">${T.next}</button>
               <button class="cancel">${T.cancel}</button>
             </div>
           </div>
@@ -843,9 +892,9 @@ function openPicker() {
       ui.preview.addEventListener('click', preview);
       ui.undo.addEventListener('click', clearPreview);
       shadow.querySelector('.cancel').addEventListener('click', stop);
-      shadow.querySelector('.parent').addEventListener('click', () => {
-        if (current?.parentElement && current.parentElement !== document.body) { clearPreview(); choose(current.parentElement); }
-      });
+      shadow.querySelector('.parent').addEventListener('click', toParent);
+      shadow.querySelector('.child').addEventListener('click', toChild);
+      shadow.querySelector('.next').addEventListener('click', toNext);
       document.documentElement.appendChild(host);
     }
 
@@ -964,7 +1013,9 @@ if (document.documentElement) handle(document.documentElement);
 const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).join(',');
 const sheet = new window.CSSStyleSheet();
 const quiet = all('quiet');
+if (quiet.length) self.MAGEN_PICK_STYLE = self.MAGEN_QUIET.STYLE;
 const refreshHiding = () => sheet.replaceSync([
+  self.MAGEN_QUIET.columnCss(all('columns')),
   // picked by the user: exactly as chosen
   quiet.length ? self.MAGEN_QUIET.css([...quiet, ...mine.get()]) : mine.get().map(s => `${s}{display:none!important}`).join('\n'),
   ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)

@@ -79,7 +79,7 @@ const PARSER_PAGE = `<!doctype html><body><script>window.st = '';</script>
 <script src="http://cdn.clean.com/lib.js"></script>
 <iframe src="http://cdn.adnxs.com/frame"></iframe><ins class="adsbygoogle" id="i" style="display:block;height:50px">x</ins>`;
 
-const PICK_PAGE = `<!doctype html><body style="margin:0"><iframe id="frameAd" src="http://v.test.com/csp" style="display:block;border:0;width:300px;height:120px"></iframe><p id="keep">article</p>`;
+const PICK_PAGE = `<!doctype html><body style="margin:0"><iframe id="frameAd" src="http://v.test.com/csp" style="display:block;border:0;width:300px;height:120px"></iframe><p id="keep">article</p><div id="outer" style="padding:20px;width:300px"><div id="kidA" style="height:30px">a</div><div id="kidB" style="height:90px">b</div></div>`;
 
 // banner markup as seen on the live sites; ids starting with "ad" must vanish, "ok" must stay
 const T = 'https://track.hm-news.co.il/click?_d=x';
@@ -93,8 +93,8 @@ const KORE_PAGE = `<!doctype html><body style="margin:0"><h1 id="ok1">site</h1>
 <div id="ok4" style="position:fixed;inset:0"><img style="width:100%;height:100%"><b>X</b></div>
 <script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div id="ad5"><img style="width:728px;height:90px"><i>×</i></div>'), 100)</script>`;
 // hagizra: an ad slot and a pop-up with a countdown; the site looks for hidden ads and then shows a wall
-const GIZRA_PAGE = `<!doctype html><body style="margin:0"><p id="news">news</p>
-<aside><a id="side" href="/api/r/a1"><img style="width:300px;height:200px"></a></aside>
+const GIZRA_PAGE = `<!doctype html><body style="margin:0"><div style="display:flex;height:600px"><main id="main" style="flex:1;background:#fff"><p id="news">news</p></main>
+<aside id="col" style="width:342px"><a id="side" href="/api/r/a1"><img style="width:300px;height:200px"></a><a href="https://mail.google.com/mail/?view=cm">ad here</a></aside></div>
 <div role="dialog" id="pop" style="position:fixed;inset:0;background:#0008"><div role="dialog"><button id="x" disabled>2</button><a href="/api/r/b2"><img style="width:300px;height:400px"></a></div></div>
 <script>window.detected = false; window.popClosed = false;
 x.onclick = () => { popClosed = true; pop.remove(); }; setTimeout(() => { x.disabled = false; }, 500);
@@ -157,13 +157,20 @@ const quietState = async context => {
   const before = await p.evaluate(() => [getComputedStyle(side).filter, getComputedStyle(pop).filter]);
   await p.waitForTimeout(1000);
   const after = await p.evaluate(() => ({ detected, closed: popClosed, news: news.checkVisibility() }));
+  after.free = await p.evaluate(() => main.offsetWidth === document.documentElement.clientWidth
+    && document.elementFromPoint(50, 100).closest('main') === main && col.offsetWidth === 342);
+  // a wall added later must be gone before the next frame is painted
+  after.flash = await p.evaluate(() => new Promise(ok => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="late" role="dialog" style="position:fixed;top:0"><h2>נדרשת הוספת האתר לרשימת ההחרגות</h2><p>(uBlock Origin, AdBlock, Brave Shields או דומה)</p><button>בדוק שוב</button></div>');
+    requestAnimationFrame(() => ok(late.checkVisibility()));
+  }));
   await p.goto('http://any.test.com/wall'); await p.waitForTimeout(600);
   const wall = await p.evaluate(() => ['art', 'dim', 'wall'].map(i => document.getElementById(i).checkVisibility())
     .concat(getComputedStyle(document.documentElement).overflowY));
   await p.close();
   return { before, ...after, wall };
 };
-const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, wall: [true, false, false, 'auto'] };
+const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, free: true, flash: false, wall: [true, false, false, 'auto'] };
 const VIDEO_OK = { ima: 'content', videos: ['http://v.test.com/own.mp4', 'http://v.test.com/content.mp4'], left: ['odd'] };
 let failed = 0;
 const check = (name, fn) => { try { fn(); console.log('  ok  ', name); } catch (e) { failed++; console.error('  FAIL', name, '\n      ', e.message); } };
@@ -310,6 +317,22 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
     assert.deepEqual(now, ['none', 'block']); assert.deepEqual(later, ['none', 'block']);
     assert.equal(copied, 'news.test.com###frameAd'); assert.deepEqual(undone, ['block', 'block']);
   });
+  // outer -> largest child (B) -> next sibling (A) -> parent -> child again returns to A
+  await up.goto('http://news.test.com/pick'); await up.waitForTimeout(200);
+  const box = await up.evaluate(() => { const r = outer.getBoundingClientRect(); return [r.left + 5, r.top + 5]; });
+  await up.evaluate(() => menu['בחירת פרסומת להסתרה']()); await up.waitForTimeout(100);
+  await up.mouse.click(...box);
+  const tab = async (n, k = 'Tab') => { for (let i = 0; i < n; i++) await up.keyboard.press(k); };
+  const press = () => up.keyboard.press('Enter');
+  await tab(5); await press();                 // child
+  await tab(1); await press();                 // next
+  if (process.env.SHOT) await up.screenshot({ path: process.env.SHOT });
+  await tab(2, 'Shift+Tab'); await press();    // parent
+  await tab(1); await press();                 // child
+  await tab(3, 'Shift+Tab'); await press();    // save
+  await up.waitForTimeout(1200);
+  const kids = await up.evaluate(() => ['outer', 'kidA', 'kidB'].map(i => document.getElementById(i).checkVisibility()));
+  check('picker moves to parent, child and sibling', () => assert.deepEqual(kids, [true, false, true]));
   check('no page errors', () => assert.deepEqual(uerr, []));
   await browser.close();
 } finally { await ctx.close(); server.close(); rmSync(profile, { recursive: true, force: true }); }
