@@ -27,6 +27,8 @@ export function buildUserscript() {
 // @namespace    https://github.com/6274703-cmyk/magen
 // @version      ${version}
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
+// @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
+// @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start

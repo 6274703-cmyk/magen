@@ -1,8 +1,10 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.2.0
+// @version      1.2.1
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
+// @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
+// @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @match        http://*/*
 // @match        https://*/*
 // @run-at       document-start
