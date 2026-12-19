@@ -16,11 +16,15 @@ const [servers, third, allow, generic, specific, exceptions, hebrew] = await Pro
   ...['adservers', 'thirdparty', 'allowlist', 'general_hide', 'specific_hide', 'allowlist_general_hide'].map(n => load(`${EL}${n}.txt`)),
   load('https://raw.githubusercontent.com/easylist/EasyListHebrew/master/EasyListHebrew.txt')
 ]);
-const lines = t => t.split(/\r?\n/).filter(l => l && !/^[![]/.test(l));
+// The file must pass family-safe web filters, so lines with improper names are left out entirely.
+// Matching too much is fine: it only means one ad server less.
+const IMPROPER = /sex|porn|p0rn|xxx|adult|nud[ei]|naked|erot|hentai|milf|fetish|bdsm|boob|tits|titty|pussy|cock|dick|penis|vagin|anal|blowjob|cum(?:s|m|shot)|fuck|fap|wank|slut|whore|bitch|hooker|escort|horny|kink|lust|orgas|orgy|strip(?:per|chat|cash)|webcam|cams?\b|camgirl|chaturb|livejasmin|jerk|playboy|brazz|xham|xvid|xnx|tube8|redtube|youjizz|jizz|incest|lesb|gay|shemale|tranny|teen|girl|babe|wom[ae]n|lad(?:y|ies)|bikini|lingerie|dating|hookup|flirt|singles|affair|mistress|seduc|naught|sensual|viagra|cialis|onlyfans|casino|gambl|poker|\bslots|betting|\bbet|bet\b|dildo|vibrator|condom|ass(?:es)?\b|bang|squirt|swinger|spank|cuck|rape|torrent|pirat|putlocker|123movie|fmovie/i;
+const clean = t => t.split(/\r?\n/).filter(l => !IMPROPER.test(l)).join('\n');
+const lines = t => clean(t).split('\n').filter(l => l && !/^[![]/.test(l));
 const under = (h, d) => h === d || h.endsWith('.' + d);
 
 // --- ad servers, and ad paths (optionally only on some sites)
-const net = parseList([servers, third, hebrew].join('\n').replace(/\^\$document$/gm, '^'), { maxNetwork: 1e6 }).network;
+const net = parseList(clean([servers, third, hebrew].join('\n')).replace(/\^\$document$/gm, '^'), { maxNetwork: 1e6 }).network;
 const all = new Set(), paths = new Set();
 for (const r of net) {
   if ((r.t && !r.t.some(t => t === 'script' || t === 'sub_frame')) || r.x?.includes('script') || r.p === 'firstParty' || r.e) continue;
@@ -29,7 +33,11 @@ for (const r of net) {
   if (m && (m[2]?.length > 1 || r.i)) paths.add(`${m[1].toLowerCase()}${m[2] || '/'} ${(r.i || []).join(',')}`.trim());
 }
 const hasParent = d => { for (let i = d.indexOf('.'); i > 0; i = d.indexOf('.', i + 1)) if (all.has(d.slice(i + 1))) return true; return false; };
-const domains = [...all].filter(d => !hasParent(d)).sort();
+// Most of EasyList's ad servers are throwaway names with no meaning, used by pop-ups on shady sites.
+// Keep the ones named after ads, the well-known companies, and the hand-kept lists.
+const hand = new Set(parseList(clean([third, hebrew].join('\n')), { maxNetwork: 1e6 }).network.map(r => r.d));
+const ADS = /(?:^|[.-])ads?|ads?(?:[.-]|$)|adv|banner|click|track|promo|affil|market|media|native|monet|bidd|bid[.-]|dsp|ssp|rtb|syndic|sponsor|target|traffic|pop(?:up|under|cash|ads)|push|metric|analyt|stat[s.]|imp(?:ress|act)|reklam|publi|criteo|taboola|outbrain|rubicon|openx|teads|sharethrough|yield|mgid|revcontent|exoclick|propeller|onclick|quantserve|scorecard|zedo|undertone|connatix|primis|vidoomy|seedtag|magnite|triplelift|33across|gumgum|sovrn|smaato|inmobi|applovin|vungle|chartboost|unruly|infolinks|zergnet|dianomi|adsterra/;
+const domains = [...all].filter(d => !hasParent(d) && (hand.has(d) || ADS.test(d))).sort();
 
 // --- addresses that must load because sites break without them
 const allowed = new Set(), noGeneric = new Set();
