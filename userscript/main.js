@@ -111,6 +111,7 @@ const quiet = all('quiet');
 if (quiet.length) self.MAGEN_PICK_STYLE = self.MAGEN_QUIET.STYLE;
 const refreshHiding = () => sheet.replaceSync([
   self.MAGEN_QUIET.columnCss(all('columns')),
+  self.MAGEN_QUIET.lockCss(all('lock')),
   // picked by the user: exactly as chosen
   quiet.length ? self.MAGEN_QUIET.css([...quiet, ...mine.get()]) : mine.get().map(s => `${s}{display:none!important}`).join('\n'),
   ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)

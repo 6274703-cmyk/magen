@@ -106,6 +106,11 @@ setInterval(() => { for (const a of document.querySelectorAll('a[href^="/api/r/"
 const WALL_PAGE = `<!doctype html><html style="overflow:hidden"><body><article id="art"><h1>uBlock Origin / AdBlock / Brave</h1><button>share</button></article>
 <div id="dim" style="position:fixed;inset:0;background:#0008"></div>
 <div id="wall" role="dialog" style="position:fixed;top:20px;left:20px"><h2>נדרשת הוספת האתר לרשימת ההחרגות</h2><ul><li>uBlock Origin: לחיצה</li><li>AdBlock / AdBlock Plus: לחיצה</li><li>Brave: לחיצה</li></ul><button>בדוק שוב</button></div>`;
+// Angular: all windows share one container; a later window must still open after the wall is removed
+const CDK_PAGE = `<!doctype html><body><app-channel><div id="root" style="height:300px;overflow:hidden"><header class="app-header">strip</header><div style="height:900px"></div></div></app-channel>
+<div class="cdk-overlay-container" style="position:fixed;inset:0;pointer-events:none"><div class="cdk-overlay-backdrop" id="dim" style="position:absolute;inset:0">&nbsp;</div>
+<div id="wall" style="position:absolute"><div role="dialog"><h2>נדרשת הוספת האתר לרשימת ההחרגות</h2><p>(uBlock Origin, AdBlock, Brave Shields או דומה)</p><button>בדוק שוב</button></div></div></div>
+<script>root.scrollTop = 100; setTimeout(() => { root.scrollTop = 100; document.querySelector('.cdk-overlay-container').insertAdjacentHTML('beforeend', '<div id="login" role="dialog">login</div>'); }, 400);</script>`;
 const JDN_PAGE = `<!doctype html><body><a id="ad1" aria-label="פרסומת" href="https://shop.test/?x=1">b</a>
 <a id="ad2" href="https://shop.test/?utm_source=JDN&utm_medium=b">b</a><div id="taboola-feed"><p id="ad3">t</p></div>
 <div id="ok1"><a id="ok2" href="https://www.jdn.co.il/news/1/">news</a></div>`;
@@ -121,7 +126,7 @@ const server = createServer((q, s) => {
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -164,13 +169,15 @@ const quietState = async context => {
     document.body.insertAdjacentHTML('beforeend', '<div id="late" role="dialog" style="position:fixed;top:0"><h2>נדרשת הוספת האתר לרשימת ההחרגות</h2><p>(uBlock Origin, AdBlock, Brave Shields או דומה)</p><button>בדוק שוב</button></div>');
     requestAnimationFrame(() => ok(late.checkVisibility()));
   }));
+  await p.goto('http://hagizra.news/cdk'); await p.waitForTimeout(800);
+  after.cdk = await p.evaluate(() => [wall.checkVisibility(), dim.checkVisibility(), login.checkVisibility(), document.querySelector('header').getBoundingClientRect().top >= 0]);
   await p.goto('http://any.test.com/wall'); await p.waitForTimeout(600);
   const wall = await p.evaluate(() => ['art', 'dim', 'wall'].map(i => document.getElementById(i).checkVisibility())
     .concat(getComputedStyle(document.documentElement).overflowY));
   await p.close();
   return { before, ...after, wall };
 };
-const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, free: true, flash: false, wall: [true, false, false, 'auto'] };
+const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, free: true, flash: false, cdk: [false, false, true, true], wall: [true, false, false, 'auto'] };
 const VIDEO_OK = { ima: 'content', videos: ['http://v.test.com/own.mp4', 'http://v.test.com/content.mp4'], left: ['odd'] };
 let failed = 0;
 const check = (name, fn) => { try { fn(); console.log('  ok  ', name); } catch (e) { failed++; console.error('  FAIL', name, '\n      ', e.message); } };

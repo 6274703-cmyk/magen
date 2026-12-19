@@ -27,7 +27,17 @@ self.MAGEN_QUIET = (() => {
     for (const el of document.querySelectorAll(WINDOWS)) {
       if (el.dataset.magen === 'wall' || !isWall(el)) continue;
       let top = null;
-      for (let a = el; a && a !== document.body; a = a.parentElement) if (floats(a) && isWall(a)) top = a;
+      // Angular sites keep one permanent container for all windows. Hiding it would break every later
+      // window, so there only the wall's own branch goes, with the dimming layer before it.
+      const shared = el.closest('.cdk-overlay-container');
+      if (shared && shared !== el) {
+        top = el;
+        while (top.parentElement !== shared) top = top.parentElement;
+        const dim = top.previousElementSibling;
+        if (dim?.matches('.cdk-overlay-backdrop')) dim.style.setProperty('display', 'none', 'important');
+      } else if (!shared) {
+        for (let a = el; a && a !== document.body; a = a.parentElement) if (floats(a) && isWall(a)) top = a;
+      }
       if (!top) continue;
       top.dataset.magen = 'wall';
       top.style.setProperty('display', 'none', 'important');
@@ -54,6 +64,8 @@ self.MAGEN_QUIET = (() => {
   return {
     STYLE,
     css: sels => sels.map(s => `${s}{${STYLE}}`).join('\n'),
+    // Boxes that must stay put: not scrollable, not even by the page's own scripts.
+    lockCss: sels => sels.map(s => `${s}{overflow:clip!important;min-height:0!important}`).join('\n'),
     // Frees the space of a side column: it leaves the layout and lies, transparent and at its full
     // size, underneath the content.
     columnCss: cols => cols.map(c => `${c.sel}{${STYLE};position:fixed!important;z-index:-1!important;`

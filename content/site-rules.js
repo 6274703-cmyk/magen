@@ -4,6 +4,7 @@
 //   boxes   : true = also hide picture/frame boxes that have an X to close them (boxes.js)
 //   quiet   : like hide, for sites that check their ads; also makes the user's own picks quiet
 //   columns : side columns to take out of the layout quietly
+//   lock    : page frames that must never scroll
 //   popups  : ad windows to close with their own button once it is enabled
 //   scripts : substrings; an injected <script> whose src or text contains one is removed (best effort)
 // Selectors below were taken from the Cleaner And Helper extension; verify them on the live
@@ -21,6 +22,8 @@ self.MAGEN_SITE_RULES = {
     quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"])'],
     // the ad column on the left, recognised by its "advertise here" mail link even between ads
     columns: [{ sel: 'aside:has(a[href^="/api/r/"], a[href*="mail.google.com/mail/"])', top: 64, width: 342 }],
+    // page frame: keeps the header strip from being scrolled out of view
+    lock: ['app-channel > div:has(> header.app-header)', 'app-channel > div > div:has(> main)'],
     popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"])']
   },
   'jdn.co.il': {

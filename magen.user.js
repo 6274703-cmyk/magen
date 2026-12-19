@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.5.0
+// @version      1.5.1
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -29,7 +29,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -344,6 +344,7 @@ const self = {};
 //   boxes   : true = also hide picture/frame boxes that have an X to close them (boxes.js)
 //   quiet   : like hide, for sites that check their ads; also makes the user's own picks quiet
 //   columns : side columns to take out of the layout quietly
+//   lock    : page frames that must never scroll
 //   popups  : ad windows to close with their own button once it is enabled
 //   scripts : substrings; an injected <script> whose src or text contains one is removed (best effort)
 // Selectors below were taken from the Cleaner And Helper extension; verify them on the live
@@ -361,6 +362,8 @@ self.MAGEN_SITE_RULES = {
     quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"])'],
     // the ad column on the left, recognised by its "advertise here" mail link even between ads
     columns: [{ sel: 'aside:has(a[href^="/api/r/"], a[href*="mail.google.com/mail/"])', top: 64, width: 342 }],
+    // page frame: keeps the header strip from being scrolled out of view
+    lock: ['app-channel > div:has(> header.app-header)', 'app-channel > div > div:has(> main)'],
     popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"])']
   },
   'jdn.co.il': {
@@ -492,7 +495,17 @@ self.MAGEN_QUIET = (() => {
     for (const el of document.querySelectorAll(WINDOWS)) {
       if (el.dataset.magen === 'wall' || !isWall(el)) continue;
       let top = null;
-      for (let a = el; a && a !== document.body; a = a.parentElement) if (floats(a) && isWall(a)) top = a;
+      // Angular sites keep one permanent container for all windows. Hiding it would break every later
+      // window, so there only the wall's own branch goes, with the dimming layer before it.
+      const shared = el.closest('.cdk-overlay-container');
+      if (shared && shared !== el) {
+        top = el;
+        while (top.parentElement !== shared) top = top.parentElement;
+        const dim = top.previousElementSibling;
+        if (dim?.matches('.cdk-overlay-backdrop')) dim.style.setProperty('display', 'none', 'important');
+      } else if (!shared) {
+        for (let a = el; a && a !== document.body; a = a.parentElement) if (floats(a) && isWall(a)) top = a;
+      }
       if (!top) continue;
       top.dataset.magen = 'wall';
       top.style.setProperty('display', 'none', 'important');
@@ -519,6 +532,8 @@ self.MAGEN_QUIET = (() => {
   return {
     STYLE,
     css: sels => sels.map(s => `${s}{${STYLE}}`).join('\n'),
+    // Boxes that must stay put: not scrollable, not even by the page's own scripts.
+    lockCss: sels => sels.map(s => `${s}{overflow:clip!important;min-height:0!important}`).join('\n'),
     // Frees the space of a side column: it leaves the layout and lies, transparent and at its full
     // size, underneath the content.
     columnCss: cols => cols.map(c => `${c.sel}{${STYLE};position:fixed!important;z-index:-1!important;`
@@ -1016,6 +1031,7 @@ const quiet = all('quiet');
 if (quiet.length) self.MAGEN_PICK_STYLE = self.MAGEN_QUIET.STYLE;
 const refreshHiding = () => sheet.replaceSync([
   self.MAGEN_QUIET.columnCss(all('columns')),
+  self.MAGEN_QUIET.lockCss(all('lock')),
   // picked by the user: exactly as chosen
   quiet.length ? self.MAGEN_QUIET.css([...quiet, ...mine.get()]) : mine.get().map(s => `${s}{display:none!important}`).join('\n'),
   ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
