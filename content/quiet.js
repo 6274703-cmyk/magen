@@ -10,7 +10,7 @@ self.MAGEN_QUIET = (() => {
 
   function closePopups() {
     for (const sel of popups) for (const box of document.querySelectorAll(sel)) {
-      const b = box.querySelector('button');
+      const b = box.querySelector('button,.js-overlayClose');
       if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || closed.has(b)) continue;
       closed.add(b);
       b.click();
@@ -66,6 +66,7 @@ self.MAGEN_QUIET = (() => {
     css: sels => sels.map(s => `${s}{${STYLE}}`).join('\n'),
     // Boxes that must stay put: not scrollable, not even by the page's own scripts.
     lockCss: sels => sels.map(s => `${s}{overflow:clip!important;min-height:0!important}`).join('\n'),
+    unlockCss: sels => sels.map(s => `${s}{overflow:visible!important}`).join('\n'),
     // Frees the space of a side column: it leaves the layout and lies, transparent and at its full
     // size, underneath the content.
     columnCss: cols => cols.map(c => `${c.sel}{${STYLE};position:fixed!important;z-index:-1!important;`

@@ -5,6 +5,7 @@
 //   quiet   : like hide, for sites that check their ads; also makes the user's own picks quiet
 //   columns : side columns to take out of the layout quietly
 //   lock    : page frames that must never scroll
+//   unlock  : elements whose scrolling an ad window has locked
 //   popups  : ad windows to close with their own button once it is enabled
 //   scripts : substrings; an injected <script> whose src or text contains one is removed (best effort)
 // Selectors below were taken from the Cleaner And Helper extension; verify them on the live
@@ -69,7 +70,11 @@ self.MAGEN_SITE_RULES = {
            // opening ad that closes after a few seconds
            '[class^="prog-isx"]', '[class*=" prog-isx"]',
            'body > div:not(.p-pageWrapper):has(.samItem)', // an ad window outside the page itself
+           '.overlay-container:has(.overlay-content > .blockMessage > .samItem)',
            '.samCodeUnit:not([data-position^=container_header])', '.sam-swiper-container'],
+    // the same ad as an XenForo window, seen in a report: .overlay-content > .blockMessage > .samItem
+    popups: ['.overlay-container:has(.overlay-content > .blockMessage > .samItem)'],
+    unlock: [':is(html,body).is-modalOpen:has(.overlay-content > .blockMessage > .samItem)'],
     remove: ['.prog-isx-pool'], // the opening ad is picked from here; with no pool there is none
     scripts: ['adBlockAction', 'samOverlay']
   }

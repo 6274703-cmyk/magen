@@ -116,7 +116,11 @@ const PROG_PAGE = `<!doctype html><body><div id="top" class="p-pageWrapper"><h1 
 <script>const it = document.querySelector('.prog-isx-pool .samItem');
 if (it) { const o = document.createElement('div'); o.className = 'overlay'; o.id = 'ad1'; o.style.cssText = 'position:fixed;inset:0'; o.append(it); document.body.append(o); }</script>
 <div class="prog-rg-grid"><div id="ad2" style="width:286px;height:224px"><div class="samItem"><a class="prog-rg-card is-ad">x</a></div></div><div id="ok2"><a class="prog-rg-card">y</a></div></div>
-<div class="samBannerUnit2" id="ad3">b</div></div></body>`;
+<div class="samBannerUnit2" id="ad3">b</div></div>
+<style>.is-modalOpen{overflow:hidden!important}</style><script>setTimeout(() => { const open = (id, inner) => { document.body.classList.add('is-modalOpen');
+document.querySelector('#top').insertAdjacentHTML('beforeend', '<div class="overlay-container is-active" id="' + id + '" style="position:fixed;inset:0"><div class="overlay"><a class="js-overlayClose">x</a><div class="overlay-content">' + inner + '</div></div></div>'); };
+open('okLogin', '<div class="blockMessage">login</div>'); open('adWindow', '<div class="blockMessage"><div class="samItem"><div><a href="https://shop.test/"><img></a></div></div></div>');
+window.locked = getComputedStyle(document.body).overflowY; adWindow.querySelector('.js-overlayClose').onclick = () => { window.adClosed = true; }; okLogin.querySelector('.js-overlayClose').onclick = () => { window.loginClosed = true; }; }, 100)</script></body>`;
 const JDN_PAGE = `<!doctype html><body><a id="ad1" aria-label="פרסומת" href="https://shop.test/?x=1">b</a>
 <a id="ad2" href="https://shop.test/?utm_source=JDN&utm_medium=b">b</a><div id="taboola-feed"><p id="ad3">t</p></div>
 <div id="ok1"><a id="ok2" href="https://www.jdn.co.il/news/1/">news</a></div>`;
@@ -167,6 +171,7 @@ const wrongBanners = async context => {
     await p.goto(`http://${h}/banners`); await p.waitForTimeout(800);
     wrong.push(...await p.evaluate(() => [...document.querySelectorAll('[id^=ad],[id^=ok]')]
       .filter(e => e.checkVisibility() === e.id.startsWith('ad')).map(e => location.hostname + ' ' + e.id)));
+    if (h.includes('prog')) { const s = await p.evaluate(() => [locked, window.adClosed, window.loginClosed]); if (s[0] !== 'visible' || !s[1] || s[2]) wrong.push('prog window ' + s); }
   }
   await p.close();
   return wrong;
