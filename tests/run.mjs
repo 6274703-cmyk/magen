@@ -110,6 +110,15 @@ test('magen.user.js is up to date (node tools/build-userscript.mjs)', () => {
   assert.equal(read('magen.user.js').replace(/\r\n/g, '\n'), buildUserscript());
   new Function(buildUserscript()); // must at least parse
 });
+test('wide lists are sorted and whole', () => {
+  const w = JSON.parse(read('lists/wide.json'));
+  for (const k of ['domains', 'simple', 'noGeneric']) {
+    const l = w[k].split('\n').slice(1, -1);
+    assert.ok(l.length > 100, k); assert.deepEqual(l, [...l].sort(), k);
+  }
+  for (const d of ['google.com', 'gstatic.com', 'cloudflare.com', 'jsdelivr.net', 'facebook.com', 'youtube.com', 'co.il', 'com'])
+    assert.ok(!w.domains.includes(`\n${d}\n`), d);
+});
 test('stand-ins only cover what the mode blocks', () => {
   const filters = buildStealthRules('minimal').map(r => r.condition.urlFilter);
   assert.ok(!filters.some(f => f?.includes('google-analytics')));

@@ -79,7 +79,7 @@ const PARSER_PAGE = `<!doctype html><body><script>window.st = '';</script>
 <script src="http://cdn.clean.com/lib.js"></script>
 <iframe src="http://cdn.adnxs.com/frame"></iframe><ins class="adsbygoogle" id="i" style="display:block;height:50px">x</ins>`;
 
-const PICK_PAGE = `<!doctype html><body style="margin:0"><iframe id="frameAd" src="http://v.test.com/csp" style="display:block;border:0;width:300px;height:120px"></iframe><p id="keep">article</p><div id="outer" style="padding:20px;width:300px"><div id="kidA" style="height:30px">a</div><div id="kidB" style="height:90px">b</div></div>`;
+const PICK_PAGE = `<!doctype html><body style="margin:0"><iframe id="pickMe" src="http://v.test.com/csp" style="display:block;border:0;width:300px;height:120px"></iframe><p id="keep">article</p><div id="outer" style="padding:20px;width:300px"><div id="kidA" style="height:30px">a</div><div id="kidB" style="height:90px">b</div></div>`;
 
 // banner markup as seen on the live sites; ids starting with "ad" must vanish, "ok" must stay
 const T = 'https://track.hm-news.co.il/click?_d=x';
@@ -126,13 +126,22 @@ const HM_PAGE = `<!doctype html><body><main id="ok1"><div id="ad1"><a href="${T}
 <article id="ok3"><h1>story</h1><p>a</p><div id="ad3"><a href="${T}">b</a></div><p id="ok4">b</p><p>c</p></article>
 <div id="ok5"><p>a</p><a id="ad4" href="${T}">b</a><p>b</p></div>`;
 
+// any site: class names and servers that only the wide lists know, plus things that must survive
+const WIDE_PAGE = `<!doctype html><body><h1 id="ok1">site</h1>
+<div class="ad-leaderboard" id="ad1">a<img></div><div id="ad_300x250"><b id="ad2">x</b></div>
+<a id="ad3" href="https://shop.test/?utm_medium=banner"><img></a><a id="ok2" href="http://plain.test.com/?utm_medium=banner"><img></a><a id="ok3" href="https://shop.test/?utm_medium=banner">text</a>
+<div class="ad-leaderboard" id="ok4"><h1>whole page</h1></div><p id="ok5" class="address header">contact</p>
+<div class="adsbox" id="ok6">&nbsp;</div><div id="adlate1"></div>
+<script src="http://x.popads.net/p.js"></script><script src="http://cdn.clean.com/lib.js"></script>
+<script>setTimeout(() => { adlate1.textContent = 'late'; adlate1.className = 'ad-leaderboard'; document.body.insertAdjacentHTML('beforeend', '<section><div class="ad-leaderboard" id="adlate2">x</div></section>'); }, 50)</script>`;
+
 const hits = [];
 const server = createServer((q, s) => {
   hits.push(q.headers.host + q.url);
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -302,9 +311,23 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   check('site banners hidden, articles kept', () => assert.deepEqual(uwb, []));
   const q2 = await quietState(us);
   check('quiet hiding is not noticed, walls are removed', () => assert.deepEqual(q2, QUIET_OK));
+  const wideState = async host => {
+    hits.length = 0;
+    await up.goto(`http://${host}/wide`); await up.waitForTimeout(300);
+    const wrong = await up.evaluate(() => [...document.querySelectorAll('[id^=ad],[id^=ok]')].filter(e => e.checkVisibility() === e.id.startsWith('ad')).map(e => e.id));
+    return { wrong, reached: await up.evaluate(() => window.reached) };
+  };
+  const w1 = await wideState('plain.test.com'); show(w1);
+  check('any site: wide lists hide ads, stop ad servers, keep content', () => assert.deepEqual(w1, { wrong: [], reached: 1 }));
+  const w2 = await wideState('register.local');
+  check('wide lists stay off on the local network', () => { assert.ok(w2.wrong.includes('ad1')); });
+  await up.goto('http://plain.test.com/wide');
+  await up.evaluate(() => menu['כיבוי החסימה הרחבה באתר הזה']()); await up.waitForTimeout(300);
+  const w3 = await wideState('plain.test.com');
+  check('wide lists can be turned off for one site', () => assert.ok(w3.wrong.includes('ad1') && w3.reached === 2));
   // pick an ad inside an iframe, the way a user would
   await up.goto('http://news.test.com/pick'); await up.waitForTimeout(200);
-  const shown = () => up.evaluate(() => ['frameAd', 'keep'].map(i => getComputedStyle(document.getElementById(i)).display));
+  const shown = () => up.evaluate(() => ['pickMe', 'keep'].map(i => getComputedStyle(document.getElementById(i)).display));
   await up.evaluate(() => menu['בחירת פרסומת להסתרה']()); await up.waitForTimeout(100);
   await up.mouse.move(100, 60); await up.mouse.click(100, 60); await up.waitForTimeout(100);
   if (process.env.SHOT) await up.screenshot({ path: process.env.SHOT });
@@ -324,14 +347,14 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   });
   const report = await up.evaluate(() => window.copied);
   check('ad report has structure but no text or query strings', () => {
-    assert.match(report, /link https:\/\/shop\.test\/p \| .*samBannerUnit/); assert.match(report, /frame .*iframe#frameAd/); assert.match(report, /covered \| div#late-ad/);
+    assert.match(report, /link https:\/\/shop\.test\/p \| .*samBannerUnit/); assert.match(report, /frame .*iframe#pickMe/); assert.match(report, /covered \| div#late-ad/);
     assert.ok(!/SECRET|user=77|article/.test(report), report);
   });
   await up.evaluate(() => menu['ביטול ההסתרה האחרונה באתר הזה']());
   const undone = await shown();
   check('picked ad is hidden, stays hidden, and can be undone', () => {
     assert.deepEqual(now, ['none', 'block']); assert.deepEqual(later, ['none', 'block']);
-    assert.equal(copied, 'news.test.com###frameAd'); assert.deepEqual(undone, ['block', 'block']);
+    assert.equal(copied, 'news.test.com###pickMe'); assert.deepEqual(undone, ['block', 'block']);
   });
   // outer -> largest child (B) -> next sibling (A) -> parent -> child again returns to A
   await up.goto('http://news.test.com/pick'); await up.waitForTimeout(200);

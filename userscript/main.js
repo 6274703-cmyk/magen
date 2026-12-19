@@ -4,6 +4,7 @@
 const HOST = location.hostname.toLowerCase().replace(/^www\./, '');
 const under = (host, domain) => host === domain || host.endsWith('.' + domain);
 const compile = f => { const [, host, path] = /^\|\|([^/]+)(.*)$/.exec(f); return u => under(u.hostname, host) && u.pathname.startsWith(path); };
+//#wide
 const apis = CONFIG.apis.map(a => ({ match: compile(a.f), to: a.to }));
 const local = CONFIG.sites.filter(s => s.from.some(d => under(HOST, d))).map(s => compile(s.f));
 const filters = CONFIG.filters.map(compile);
@@ -17,7 +18,7 @@ function standInFor(raw) {
   if (api) return api.to;
   // a site visiting its own domain is never treated as an ad
   if (local.some(m => m(u)) || filters.some(m => m(u))) return 'noop';
-  return CONFIG.domains.some(d => under(u.hostname, d) && !under(HOST, d)) ? 'noop' : '';
+  return CONFIG.domains.some(d => under(u.hostname, d) && !under(HOST, d)) || wide.isAd(u) ? 'noop' : '';
 }
 const perform = name => { try { STAND_INS[name]?.(); } catch (e) { console.debug('[Magen]', e); } };
 
@@ -120,11 +121,16 @@ refreshHiding();
 self.MAGEN_QUIET.start(all('popups'));
 if (rules.some(r => r.boxes)) self.MAGEN_BOXES.start();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+startWideHiding();
 
 // --- menu: hide one specific ad. Choices are kept by Tampermonkey and survive script updates.
 if (window.top === window) {
   GM_registerMenuCommand('בחירת פרסומת להסתרה', openPicker);
   GM_registerMenuCommand('ביטול ההסתרה האחרונה באתר הזה', () => { mine.set(mine.get().slice(0, -1)); refreshHiding(); });
+  if (wideOn || GM_getValue(wideKey, false)) GM_registerMenuCommand(wideOn ? 'כיבוי החסימה הרחבה באתר הזה' : 'הפעלת החסימה הרחבה באתר הזה', () => {
+    GM_setValue(wideKey, wideOn);
+    location.reload();
+  });
   GM_registerMenuCommand('העתקת דוח פרסומות מהדף הזה', () => {
     GM_setClipboard(buildReport(VERSION));
     alert('הדוח הועתק. אפשר להדביק אותו ל-Claude.\nהוא כולל את מבנה הדף וכתובות, בלי הטקסט שבדף.');
