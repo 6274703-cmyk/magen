@@ -111,6 +111,12 @@ const CDK_PAGE = `<!doctype html><body><app-channel><div id="root" style="height
 <div class="cdk-overlay-container" style="position:fixed;inset:0;pointer-events:none"><div class="cdk-overlay-backdrop" id="dim" style="position:absolute;inset:0">&nbsp;</div>
 <div id="wall" style="position:absolute"><div role="dialog"><h2>נדרשת הוספת האתר לרשימת ההחרגות</h2><p>(uBlock Origin, AdBlock, Brave Shields או דומה)</p><button>בדוק שוב</button></div></div></div>
 <script>root.scrollTop = 100; setTimeout(() => { root.scrollTop = 100; document.querySelector('.cdk-overlay-container').insertAdjacentHTML('beforeend', '<div id="login" role="dialog">login</div>'); }, 400);</script>`;
+// prog: the opening ad is moved from a hidden pool into a window; ad cards leave holes in a grid
+const PROG_PAGE = `<!doctype html><body><div id="top" class="p-pageWrapper"><h1 id="ok1">forum</h1><div class="prog-isx-pool" style="display:none"><div class="samCodeUnit"><div class="samItem" id="poolItem">ad</div></div></div>
+<script>const it = document.querySelector('.prog-isx-pool .samItem');
+if (it) { const o = document.createElement('div'); o.className = 'overlay'; o.id = 'ad1'; o.style.cssText = 'position:fixed;inset:0'; o.append(it); document.body.append(o); }</script>
+<div class="prog-rg-grid"><div id="ad2" style="width:286px;height:224px"><div class="samItem"><a class="prog-rg-card is-ad">x</a></div></div><div id="ok2"><a class="prog-rg-card">y</a></div></div>
+<div class="samBannerUnit2" id="ad3">b</div></div></body>`;
 const JDN_PAGE = `<!doctype html><body><a id="ad1" aria-label="פרסומת" href="https://shop.test/?x=1">b</a>
 <a id="ad2" href="https://shop.test/?utm_source=JDN&utm_medium=b">b</a><div id="taboola-feed"><p id="ad3">t</p></div>
 <div id="ok1"><a id="ok2" href="https://www.jdn.co.il/news/1/">news</a></div>`;
@@ -126,7 +132,7 @@ const server = createServer((q, s) => {
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -148,7 +154,7 @@ const videoState = async context => {
 };
 const wrongBanners = async context => {
   const p = await context.newPage(), wrong = [];
-  for (const h of ['www.jdn.co.il', 'hm-news.co.il', 'www.kore.co.il']) {
+  for (const h of ['www.jdn.co.il', 'hm-news.co.il', 'www.kore.co.il', 'www.prog.co.il']) {
     await p.goto(`http://${h}/banners`); await p.waitForTimeout(800);
     wrong.push(...await p.evaluate(() => [...document.querySelectorAll('[id^=ad],[id^=ok]')]
       .filter(e => e.checkVisibility() === e.id.startsWith('ad')).map(e => location.hostname + ' ' + e.id)));
@@ -309,13 +315,16 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   const later = await shown();
   await up.evaluate(() => menu['העתקת כל ההסתרות שלי']());
   const copied = await up.evaluate(() => window.copied);
+  await up.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div id="late-ad" style="position:fixed;inset:0">SECRET</div>'); });
+  await up.waitForTimeout(700);
   await up.evaluate(() => {
+    document.getElementById('late-ad')?.remove();
     document.body.insertAdjacentHTML('beforeend', '<div class="samBannerUnit"><a href="https://shop.test/p?user=77"><img></a>SECRET</div>');
     menu['העתקת דוח פרסומות מהדף הזה']();
   });
   const report = await up.evaluate(() => window.copied);
   check('ad report has structure but no text or query strings', () => {
-    assert.match(report, /link https:\/\/shop\.test\/p \| .*samBannerUnit/); assert.match(report, /frame .*iframe#frameAd/);
+    assert.match(report, /link https:\/\/shop\.test\/p \| .*samBannerUnit/); assert.match(report, /frame .*iframe#frameAd/); assert.match(report, /covered \| div#late-ad/);
     assert.ok(!/SECRET|user=77|article/.test(report), report);
   });
   await up.evaluate(() => menu['ביטול ההסתרה האחרונה באתר הזה']());

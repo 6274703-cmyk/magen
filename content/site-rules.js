@@ -64,9 +64,13 @@ self.MAGEN_SITE_RULES = {
     scripts: ['advads']
   },
   'prog.co.il': {
-    hide: ['.samBannerUnit', '.samBannerUnit1', '.samTextUnit',
+    hide: ['[class*="samBannerUnit"]', '.samTextUnit', '.prog-rg-card.is-ad',
+           '.prog-rg-grid > :has(> .samItem)', // the cell too, so the grid has no holes
+           // opening ad that closes after a few seconds
+           '[class^="prog-isx"]', '[class*=" prog-isx"]',
+           'body > div:not(.p-pageWrapper):has(.samItem)', // an ad window outside the page itself
            '.samCodeUnit:not([data-position^=container_header])', '.sam-swiper-container'],
-    remove: [],
+    remove: ['.prog-isx-pool'], // the opening ad is picked from here; with no pool there is none
     scripts: ['adBlockAction', 'samOverlay']
   }
 };
