@@ -12,8 +12,8 @@ const get = async url => {
 };
 const dir = process.argv[2]; // optional: a folder that already holds the files
 const load = url => dir ? readFileSync(`${dir}/${url.split('/').pop()}`, 'utf8') : get(url);
-const [servers, third, allow, generic, specific, exceptions, hebrew] = await Promise.all([
-  ...['adservers', 'thirdparty', 'allowlist', 'general_hide', 'specific_hide', 'allowlist_general_hide'].map(n => load(`${EL}${n}.txt`)),
+const [servers, third, allow, generic, exceptions, hebrew] = await Promise.all([
+  ...['adservers', 'thirdparty', 'allowlist', 'general_hide', 'allowlist_general_hide'].map(n => load(`${EL}${n}.txt`)),
   load('https://raw.githubusercontent.com/easylist/EasyListHebrew/master/EasyListHebrew.txt')
 ]);
 // The file must pass family-safe web filters, so lines with improper names are left out entirely.
@@ -36,7 +36,7 @@ const hasParent = d => { for (let i = d.indexOf('.'); i > 0; i = d.indexOf('.', 
 // Most of EasyList's ad servers are throwaway names with no meaning, used by pop-ups on shady sites.
 // Keep the ones named after ads, the well-known companies, and the hand-kept lists.
 const hand = new Set(parseList(clean([third, hebrew].join('\n')), { maxNetwork: 1e6 }).network.map(r => r.d));
-const ADS = /(?:^|[.-])ads?|ads?(?:[.-]|$)|adv|banner|click|track|promo|affil|market|media|native|monet|bidd|bid[.-]|dsp|ssp|rtb|syndic|sponsor|target|traffic|pop(?:up|under|cash|ads)|push|metric|analyt|stat[s.]|imp(?:ress|act)|reklam|publi|criteo|taboola|outbrain|rubicon|openx|teads|sharethrough|yield|mgid|revcontent|exoclick|propeller|onclick|quantserve|scorecard|zedo|undertone|connatix|primis|vidoomy|seedtag|magnite|triplelift|33across|gumgum|sovrn|smaato|inmobi|applovin|vungle|chartboost|unruly|infolinks|zergnet|dianomi|adsterra/;
+const ADS = /^ads?[.-]|adserv|adtech|admanag|adnet|advert|banner|criteo|taboola|outbrain|rubicon|openx|teads|sharethrough|yieldmo|mgid|revcontent|quantserve|scorecardresearch|zedo|undertone|connatix|primis|vidoomy|seedtag|magnite|triplelift|33across|gumgum|sovrn|smaato|inmobi|applovin|vungle|chartboost|unruly|infolinks|zergnet|dianomi|pubmatic|smartad|adform|adroll|bidswitch|casalemedia|contextweb|indexww|lijit|media\.net$|moatads|popads\.net$|serving-sys|spotx|yieldlab/;
 const domains = [...all].filter(d => !hasParent(d) && (hand.has(d) || ADS.test(d))).sort();
 
 // --- addresses that must load because sites break without them
@@ -51,10 +51,12 @@ for (const l of [...lines(allow), ...lines(hebrew)]) {
   allowed.add(`${host}${/^\/[^*^|?]*/.exec(m[2])?.[0] || '/'} ${from.join(',')}`.trim());
 }
 
+// Rules for single sites come from the Hebrew list only: the international list names thousands of
+// foreign sites, many of them improper, that nobody here visits.
 // --- hiding. Simple ".class" / "#id" selectors are looked up by name; the rest are applied as they are.
 const ok = s => isSafeSelector(s) && !/^(html|body)\b[^ >]*$/.test(s);
 const simple = new Set(), complex = new Set(), hosts = new Set(), except = new Set();
-for (const l of [...lines(generic), ...lines(specific), ...lines(hebrew)]) {
+for (const l of [...lines(generic), ...lines(hebrew)]) {
   const m = /^([^#]*)#(@?)#(.+)$/.exec(l);
   if (!m || /[~*]/.test(m[1]) || !ok(m[3].trim())) continue;
   const at = m[1].toLowerCase().split(',').filter(d => DOMAIN_RE.test(d)).join(','), sel = m[3].trim();
@@ -63,6 +65,11 @@ for (const l of [...lines(generic), ...lines(specific), ...lines(hebrew)]) {
   else (/^[.#][\w-]+$/.test(sel) ? simple : complex).add(sel);
 }
 for (const l of lines(exceptions)) { const m = /^([^#~*]+)#@#(.+)$/.exec(l); if (m) except.add(`${m[1]}##${m[2]}`); }
+
+const israeli = /\.il(?:[,#]|$)|^[^#]*\b(?:google|microsoft|bing|wikipedia|github|youtube)\./;
+for (const x of [...except]) if (!israeli.test(x)) except.delete(x);
+for (const x of [...noGeneric]) if (!israeli.test(x)) { const l = lines(hebrew).some(h => h.includes(x)); if (!l) noGeneric.delete(x); }
+for (const x of [...allowed]) if (!/\.il\b/.test(x) && x.includes(' ')) allowed.delete(x);
 
 const join = s => '\n' + [...s].sort().join('\n') + '\n';
 const out = {
