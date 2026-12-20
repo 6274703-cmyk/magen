@@ -106,7 +106,7 @@ new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(handle); }
 if (document.documentElement) handle(document.documentElement);
 
 // --- hiding
-const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).join(',');
+const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).concat('body > div:empty').join(','); // empty: shows nothing anyway
 const sheet = new window.CSSStyleSheet();
 const quiet = all('quiet');
 if (quiet.length) self.MAGEN_PICK_STYLE = self.MAGEN_QUIET.STYLE;

@@ -71,7 +71,9 @@ self.MAGEN_SITE_RULES = {
            '[class^="prog-isx"]', '[class*=" prog-isx"]',
            'body > div:not(.p-pageWrapper):has(.samItem)', // an ad window outside the page itself
            '.overlay-container:has(.overlay-content > .blockMessage > .samItem)',
-           '.samCodeUnit:not([data-position^=container_header])', '.sam-swiper-container'],
+           '.samCodeUnit:not([data-position^=container_header])', '.sam-swiper-container',
+           // the "please disable your ad blocker" notice and window, should a check still fire
+           '#samNotice', '.samSupportUs', '.samSupportUsOverlay'],
     // the same ad as an XenForo window, seen in a report: .overlay-content > .blockMessage > .samItem
     popups: ['.overlay-container:has(.overlay-content > .blockMessage > .samItem)'],
     unlock: [':is(html,body).is-modalOpen:has(.overlay-content > .blockMessage > .samItem)'],

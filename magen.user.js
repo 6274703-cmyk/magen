@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.6.3
+// @version      1.6.4
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.6.3';
+const VERSION = '1.6.4';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -424,7 +424,9 @@ self.MAGEN_SITE_RULES = {
            '[class^="prog-isx"]', '[class*=" prog-isx"]',
            'body > div:not(.p-pageWrapper):has(.samItem)', // an ad window outside the page itself
            '.overlay-container:has(.overlay-content > .blockMessage > .samItem)',
-           '.samCodeUnit:not([data-position^=container_header])', '.sam-swiper-container'],
+           '.samCodeUnit:not([data-position^=container_header])', '.sam-swiper-container',
+           // the "please disable your ad blocker" notice and window, should a check still fire
+           '#samNotice', '.samSupportUs', '.samSupportUsOverlay'],
     // the same ad as an XenForo window, seen in a report: .overlay-content > .blockMessage > .samItem
     popups: ['.overlay-container:has(.overlay-content > .blockMessage > .samItem)'],
     unlock: [':is(html,body).is-modalOpen:has(.overlay-content > .blockMessage > .samItem)'],
@@ -603,6 +605,14 @@ self.MAGEN_QUIET = (() => {
     define(n, Detector);
     define(n[0].toLowerCase() + n.slice(1), instance);
   }
+
+  // Siropu Ads Manager (XenForo forums such as prog.co.il) reports a blocker when its core script
+  // did not run: it checks XF.samCoreLoaded when the page is ready. That script is one of the ones
+  // we stop, so the flag is set here. Capture on document runs before jQuery's ready handler.
+  document.addEventListener('DOMContentLoaded', () => {
+    const xf = window.XF;
+    if (xf && typeof xf.samItem === 'string' && xf.samCoreLoaded === undefined) xf.samCoreLoaded = true;
+  }, true);
 })();
 
 // Magen video layer: plays the content directly instead of the site's ad-first player.
@@ -1141,7 +1151,7 @@ new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(handle); }
 if (document.documentElement) handle(document.documentElement);
 
 // --- hiding
-const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).join(',');
+const BAIT = CONFIG.baitStyle.map(x => `[style*="${x}"]`).concat('body > div:empty').join(','); // empty: shows nothing anyway
 const sheet = new window.CSSStyleSheet();
 const quiet = all('quiet');
 if (quiet.length) self.MAGEN_PICK_STYLE = self.MAGEN_QUIET.STYLE;

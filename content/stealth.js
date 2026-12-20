@@ -26,4 +26,12 @@
     define(n, Detector);
     define(n[0].toLowerCase() + n.slice(1), instance);
   }
+
+  // Siropu Ads Manager (XenForo forums such as prog.co.il) reports a blocker when its core script
+  // did not run: it checks XF.samCoreLoaded when the page is ready. That script is one of the ones
+  // we stop, so the flag is set here. Capture on document runs before jQuery's ready handler.
+  document.addEventListener('DOMContentLoaded', () => {
+    const xf = window.XF;
+    if (xf && typeof xf.samItem === 'string' && xf.samCoreLoaded === undefined) xf.samCoreLoaded = true;
+  }, true);
 })();

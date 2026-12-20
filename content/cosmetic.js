@@ -12,7 +12,7 @@
   // Detectors plant a fake ad and check whether it got hidden. Baits sit far off screen or are 1px,
   // so leaving them alone shows nothing to the user. Done in CSS because detectors measure synchronously.
   const BAIT_STYLE = ['-999', '-1000', '-2000', '-3000', '-5000', 'height:1px', 'height: 1px']
-    .map(x => `[style*="${x}"]`).join(',');
+    .map(x => `[style*="${x}"]`).concat('body > div:empty').join(','); // empty: shows nothing anyway
   const BAIT_CLASS = /^\.(?:adsbox|pub_300x250m?|pub_728x90)$/;
   const spareBaits = sel => `:is(${sel}):not(${BAIT_STYLE})`;
 
