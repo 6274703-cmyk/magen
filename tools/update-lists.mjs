@@ -18,7 +18,7 @@ const [servers, third, allow, generic, exceptions, hebrew] = await Promise.all([
 ]);
 // The file must pass family-safe web filters, so lines with improper names are left out entirely.
 // Matching too much is fine: it only means one ad server less.
-const IMPROPER = /sex|porn|p0rn|xxx|adult|nud[ei]|naked|erot|hentai|milf|fetish|bdsm|boob|tits|titty|pussy|cock|dick|penis|vagin|anal|blowjob|cum(?:s|m|shot)|fuck|fap|wank|slut|whore|bitch|hooker|escort|horny|kink|lust|orgas|orgy|strip(?:per|chat|cash)|webcam|cams?\b|camgirl|chaturb|livejasmin|jerk|playboy|brazz|xham|xvid|xnx|tube8|redtube|youjizz|jizz|incest|lesb|gay|shemale|tranny|teen|girl|babe|wom[ae]n|lad(?:y|ies)|bikini|lingerie|dating|hookup|flirt|singles|affair|mistress|seduc|naught|sensual|viagra|cialis|onlyfans|casino|gambl|poker|\bslots|betting|\bbet|bet\b|dildo|vibrator|condom|ass(?:es)?\b|bang|squirt|swinger|spank|cuck|rape|torrent|pirat|putlocker|123movie|fmovie/i;
+const IMPROPER = /sex|porn|p0rn|xxx|adult|nud[ei]|naked|erot|hentai|milf|fetish|bdsm|boob|tits|titty|pussy|cock|dick|penis|vagin|anal|blowjob|cum(?:s|m|shot)|fuck|fap|wank|slut|whore|bitch|hooker|escort|horny|kink|lust|orgas|orgy|strip(?:per|chat|cash)|webcam|cams?\b|camgirl|chaturb|livejasmin|jerk|playboy|brazz|xham|xvid|xnx|tube8|redtube|youjizz|jizz|incest|lesb|gay|shemale|tranny|teen|girl|babe|wom[ae]n|lad(?:y|ies)|bikini|lingerie|dating|hookup|flirt|singles|affair|mistress|seduc|naught|sensual|amateur|eroge|wife|ucams|viagra|cialis|onlyfans|casino|gambl|poker|\bslots|betting|\bbet|bet\b|dildo|vibrator|condom|ass(?:es)?\b|bang|squirt|swinger|spank|cuck|rape|torrent|pirat|putlocker|123movie|fmovie/i;
 const clean = t => t.split(/\r?\n/).filter(l => !IMPROPER.test(l)).join('\n');
 const lines = t => clean(t).split('\n').filter(l => l && !/^[![]/.test(l));
 const under = (h, d) => h === d || h.endsWith('.' + d);
@@ -35,7 +35,7 @@ for (const r of net) {
 const hasParent = d => { for (let i = d.indexOf('.'); i > 0; i = d.indexOf('.', i + 1)) if (all.has(d.slice(i + 1))) return true; return false; };
 // Most of EasyList's ad servers are throwaway names with no meaning, used by pop-ups on shady sites.
 // Keep the ones named after ads, the well-known companies, and the hand-kept lists.
-const hand = new Set(parseList(clean([third, hebrew].join('\n')), { maxNetwork: 1e6 }).network.map(r => r.d));
+const hand = new Set(parseList(clean(hebrew), { maxNetwork: 1e6 }).network.map(r => r.d));
 const ADS = /^ads?[.-]|adserv|adtech|admanag|adnet|advert|banner|criteo|taboola|outbrain|rubicon|openx|teads|sharethrough|yieldmo|mgid|revcontent|quantserve|scorecardresearch|zedo|undertone|connatix|primis|vidoomy|seedtag|magnite|triplelift|33across|gumgum|sovrn|smaato|inmobi|applovin|vungle|chartboost|unruly|infolinks|zergnet|dianomi|pubmatic|smartad|adform|adroll|bidswitch|casalemedia|contextweb|indexww|lijit|media\.net$|moatads|popads\.net$|serving-sys|spotx|yieldlab/;
 const domains = [...all].filter(d => !hasParent(d) && (hand.has(d) || ADS.test(d))).sort();
 
