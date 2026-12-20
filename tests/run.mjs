@@ -114,7 +114,7 @@ test('wide lists are sorted and whole', () => {
   const w = JSON.parse(read('lists/wide.json'));
   for (const k of ['domains', 'simple', 'noGeneric']) {
     const l = w[k].split('\n').slice(1, -1);
-    assert.ok(l.length > 90, k); assert.deepEqual(l, [...l].sort(), k);
+    assert.ok(l.length > 20, k); assert.deepEqual(l, [...l].sort(), k);
   }
   for (const d of ['google.com', 'gstatic.com', 'cloudflare.com', 'jsdelivr.net', 'facebook.com', 'youtube.com', 'co.il', 'com'])
     assert.ok(!w.domains.includes(`\n${d}\n`), d);
