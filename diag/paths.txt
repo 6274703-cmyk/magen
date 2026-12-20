@@ -1,0 +1,79 @@
+
+a.kikar.co.il/v1/ads
+a7.org/CDN/sdk
+a7.org/adblock/
+a7.org/media
+a7.org/scripts/Maavaron.js
+activetrail.com/ mako.co.il
+admin.applicaster.com/v12//7047/Channel0_Android_Banners
+adoric-ads.com/ mako.co.il
+alljobs.co.il/Partners/Ynet/Engine.aspx
+api.conduit.com/ mako.co.il,n12.co.il,tech12.co.il,tvbee.co.il
+apps.mako.co.il/minicampaigns/
+apps.mako.co.il/mobile/config/android/sport5/ad_config.xml
+apps.mako.co.il/mobile/config/android/sport5/banner_config.xml
+article.yedioth.co.il/assets/Banners
+artipbox.net/ walla.co.il
+ban.d-group.co.il/banners/
+beaverscripts.com/openwindow.js
+bhol.co.il/rich_banners/
+bit.ly/ dailyuploads.net,freeshot.live
+bladna.co.il/Public/flash/
+ch10.co.il/wp-content/plugins/arti-banners/components/arti-banner-popup/
+cooladata.com/ walla.co.il
+dwnmedia.a7.org/inntv/media/
+dynamicyield.com/ ynet.co.il
+ext.kore.co.il/out/ www.kore.co.il
+firebaseio.com/ walla.co.il
+fus.walla.co.il/js/purcf/walla.friends.rashi.main
+fus.walla.co.il/json/5804468/mint.walla_android.homepage/spons
+fus.walla.co.il/report/
+fus.walla.co.il/vast/
+go.ynet.co.il/short/content/2013/Career/SideJobs/
+googlesyndication.com/pagead/
+googleusercontent.com/ trusted-software.com
+hamal.co.il/advertising/
+images.yad2.co.il/Pic/yad2new/homepage_promotions/prom
+info.a7.org/ inn.co.il
+inn.co.il/info_en/
+inn.co.il/leads/content/upload/
+kipa.co.il/banner/
+leadim4u.com/accounts/default1/banners/
+libs.outbrain.com/video/
+localhost/ mako.co.il,n12.co.il,tech12.co.il,tvbee.co.il
+m.sport5.co.il/Images/DreamTeam320X40.png
+mako.co.il/makotv/loginSocialConfig.json
+mishpati.co.il/-partners/walla-form
+moodaot.kipa.co.il/userFiles/moods/
+my.yad2.co.il/Banner/
+my.yad2.co.il/dfpV3/script/DesktopMediaManager.js
+negishim.com/accessibility/
+netdna-ssl.com/ mako.co.il
+psakdin.co.il/ExternalFrames/ calcalist.co.il
+psakdin.co.il/ExternalFrames/ mako.co.il
+psakdin.co.il/ExternalFrames/ ynet.co.il
+psakdin.co.il/Pictures/Banners/
+radio.coolsite.co.il/sekindo/
+resources.fortvision.com/staticfiles
+rotter.net/banners/
+rotter.net/edit/text/
+s3.amazonaws.com/ bizportal.co.il
+s3.amazonaws.com/ calcalist.co.il
+s3.amazonaws.com/ globes.co.il
+s3.amazonaws.com/ ynet.co.il
+shironet.mako.co.il/jsp/images/main_strip_ad_box_718.gif
+shopupz.com/ sport5.co.il
+sport5.co.il/banners2/
+sport5.co.il/cm8ads/
+stari.world/ sheee.co.il,walla.co.il
+static.fortvision.com/staticfiles/fb-web/
+t.co/ kshow123.tv
+trace.events/ ynet.co.il
+viewbix.com/ 13news.co.il,13tv.co.il
+wcdn.co.il/banners/
+webid.co.il/b144/
+widget.walla.co.il/wallaplayer fxp.co.il
+www.kikar.co.il/a/
+xwne.wcdn.co.il/ walla.co.il
+yad2.co.il/js-new/blockPirsum.js
+ynetbanneradmin.yit.co.il/assets/ ynet.co.il
