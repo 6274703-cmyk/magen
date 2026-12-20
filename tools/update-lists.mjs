@@ -71,6 +71,11 @@ for (const x of [...except]) if (!israeli.test(x)) except.delete(x);
 for (const x of [...noGeneric]) if (!israeli.test(x)) { const l = lines(hebrew).some(h => h.includes(x)); if (!l) noGeneric.delete(x); }
 for (const x of [...allowed]) if (!/\.il\b/.test(x) && x.includes(' ')) allowed.delete(x);
 
+// No addresses of foreign sites: they say little about Israeli pages and many are improper.
+const hebrewText = clean(hebrew);
+for (const x of [...complex]) if (/https?:|\/\/|\.(?:com|net|org|top|xyz|online)\b/i.test(x)) complex.delete(x);
+for (const x of [...paths]) if (!hebrewText.includes(x.split(' ')[0].replace(/\/$/, ''))) paths.delete(x);
+
 const join = s => '\n' + [...s].sort().join('\n') + '\n';
 const out = {
   updated: new Date().toISOString().slice(0, 10),
