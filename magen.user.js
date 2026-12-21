@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.6.4
+// @version      1.6.5
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.6.4';
+const VERSION = '1.6.5';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -613,6 +613,23 @@ self.MAGEN_QUIET = (() => {
     const xf = window.XF;
     if (xf && typeof xf.samItem === 'string' && xf.samCoreLoaded === undefined) xf.samCoreLoaded = true;
   }, true);
+
+  // kore.co.il asks its own server for the ad that opens a video, in a request that names "preroll".
+  // Answered here with an empty list, the site's player cancels the ad and starts the video.
+  if (/(^|\.)kore\.co\.il$/.test(location.hostname)) {
+    const xhr = window.XMLHttpRequest.prototype;
+    const { open, send } = xhr;
+    const banners = new WeakSet();
+    xhr.open = function (method, url, ...rest) {
+      if (/\/ad_manager\/get_all_banners\b/.test(String(url))) banners.add(this); else banners.delete(this);
+      return open.call(this, method, url, ...rest);
+    };
+    xhr.send = function (body) {
+      if (!banners.has(this) || !/preroll/.test(String(body))) return send.call(this, body);
+      open.call(this, 'GET', 'data:application/json,{"banners":[]}'); // also drops the request headers
+      return send.call(this);
+    };
+  }
 })();
 
 // Magen video layer: plays the content directly instead of the site's ad-first player.
@@ -669,7 +686,7 @@ self.MAGEN_QUIET = (() => {
     'hm-news.co.il': { 'div.flowplayer': flowplayer, '.elementor-widget-jet-video': jetVideo },
     'bahazit.co.il': { '.Elite_video_player': elite },
     'hidabroot.org': { 'video.video-js': native },
-    'kore.co.il': { 'video:not([controls])': native }
+    'kore.co.il': { 'video:not([controls]):not(.vjs-tech)': native } // .vjs-tech: the site's player, with its own controls
   };
 
   // kcm.fm plays an audio ad first; ending it moves the player on to the broadcast.

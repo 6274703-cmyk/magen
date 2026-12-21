@@ -312,6 +312,12 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   check('same when a network filter blocks them first', () => assert.deepEqual(p2, WANT));
   const uv = await videoState(us); show(uv);
   check('video ads are skipped', () => assert.deepEqual(uv, VIDEO_OK));
+  await up.goto('http://www.kore.co.il/banners');
+  const pre = await up.evaluate(() => { const ask = type => new Promise(done => {
+    const x = new XMLHttpRequest(); x.open('POST', '/system/ad_manager/get_all_banners');
+    x.setRequestHeader('token', 't'); x.onload = () => done(x.status + x.responseText.slice(0, 20)); x.onerror = () => done('error');
+    x.send('banners%5B0%5D%5Btype%5D=' + type); }); return Promise.all([ask('preroll'), ask('other')]); });
+  check('kore: the video-opening ad request gets an empty list, others pass', () => { assert.equal(pre[0], '200{"banners":[]}'); assert.notEqual(pre[1], pre[0]); });
   const uwb = await wrongBanners(us);
   check('site banners hidden, articles kept', () => assert.deepEqual(uwb, []));
   const q2 = await quietState(us);

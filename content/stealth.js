@@ -34,4 +34,21 @@
     const xf = window.XF;
     if (xf && typeof xf.samItem === 'string' && xf.samCoreLoaded === undefined) xf.samCoreLoaded = true;
   }, true);
+
+  // kore.co.il asks its own server for the ad that opens a video, in a request that names "preroll".
+  // Answered here with an empty list, the site's player cancels the ad and starts the video.
+  if (/(^|\.)kore\.co\.il$/.test(location.hostname)) {
+    const xhr = window.XMLHttpRequest.prototype;
+    const { open, send } = xhr;
+    const banners = new WeakSet();
+    xhr.open = function (method, url, ...rest) {
+      if (/\/ad_manager\/get_all_banners\b/.test(String(url))) banners.add(this); else banners.delete(this);
+      return open.call(this, method, url, ...rest);
+    };
+    xhr.send = function (body) {
+      if (!banners.has(this) || !/preroll/.test(String(body))) return send.call(this, body);
+      open.call(this, 'GET', 'data:application/json,{"banners":[]}'); // also drops the request headers
+      return send.call(this);
+    };
+  }
 })();

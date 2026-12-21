@@ -52,7 +52,7 @@
     'hm-news.co.il': { 'div.flowplayer': flowplayer, '.elementor-widget-jet-video': jetVideo },
     'bahazit.co.il': { '.Elite_video_player': elite },
     'hidabroot.org': { 'video.video-js': native },
-    'kore.co.il': { 'video:not([controls])': native }
+    'kore.co.il': { 'video:not([controls]):not(.vjs-tech)': native } // .vjs-tech: the site's player, with its own controls
   };
 
   // kcm.fm plays an audio ad first; ending it moves the player on to the broadcast.
