@@ -51,8 +51,8 @@
     'jdn.co.il': { '.flowplayer': flowplayer, '.wp-video': wpVideo },
     'hm-news.co.il': { 'div.flowplayer': flowplayer, '.elementor-widget-jet-video': jetVideo },
     'bahazit.co.il': { '.Elite_video_player': elite },
-    'hidabroot.org': { 'video.video-js': native },
-    'kore.co.il': { 'video:not([controls]):not(.vjs-tech)': native } // .vjs-tech: the site's player, with its own controls
+    'hidabroot.org': { 'video.video-js': native }
+    // not kore.co.il: its player starts late and needs its class names. Its ads: content/stealth.js
   };
 
   // kcm.fm plays an audio ad first; ending it moves the player on to the broadcast.
