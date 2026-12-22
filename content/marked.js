@@ -42,7 +42,9 @@ self.MAGEN_MARKED = (() => {
   }
 
   // Not baits of 1px. No size at all: already hidden by another rule, and its box may go as well.
-  const banner = el => { const r = el.getBoundingClientRect(); return (r.width >= 100 && r.height >= 40) || (!el.checkVisibility() && !el.matches('a[rel~="sponsored"]')); };
+  // The picture is measured too, because a link around it is only as high as a line of text.
+  const big = el => { const r = el.getBoundingClientRect(); return r.width >= 100 && r.height >= 40; };
+  const banner = el => big(el) || [...el.querySelectorAll(MEDIA)].some(big) || (!el.checkVisibility() && !el.matches('a[rel~="sponsored"]'));
 
   // The element that is the ad, or null when the mark turns out to be about something else.
   function adOf(el) {
@@ -56,7 +58,7 @@ self.MAGEN_MARKED = (() => {
       while (card.parentElement && onlyAd(card.parentElement, card)) card = card.parentElement;
       const parent = card.parentElement;
       if (!parent || parent.matches(NEVER)) return el;
-      const a = card.getBoundingClientRect(), p = parent.getBoundingClientRect();
+      const a = (card === el ? el.querySelector(MEDIA) : card).getBoundingClientRect(), p = parent.getBoundingClientRect();
       const words = [...parent.childNodes].filter(n => n !== card && !(n.nodeType === 1 && (n.matches(SILENT) || n.querySelector('a[rel~="sponsored"]'))))
         .map(n => n.textContent).join(' ').trim();
       return words && !LABEL.test(words) && p.width * p.height < a.width * a.height * 3 ? null : el;
