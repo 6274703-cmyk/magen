@@ -22,7 +22,7 @@ self.MAGEN_SITE_RULES = {
   'hagizra.news': {
     quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"])'],
     // the ad column on the left, recognised by its "advertise here" mail link even between ads
-    columns: [{ sel: 'aside:has(a[href^="/api/r/"], a[href*="mail.google.com/mail/"])', top: 64, width: 342 }],
+    columns: [{ sel: 'aside:has(app-side-rail, a[href^="/api/r/"], a[href*="mail.google.com/mail/"])', top: 64, width: 342 }],
     // page frame: keeps the header strip from being scrolled out of view
     lock: ['app-channel > div:has(> header.app-header)', 'app-channel > div > div:has(> main)'],
     popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"])']
@@ -66,6 +66,7 @@ self.MAGEN_SITE_RULES = {
   },
   'prog.co.il': {
     hide: ['[class*="samBannerUnit"]', '.samTextUnit', '.prog-rg-card.is-ad',
+           '.prog-tmx-slot', // ads dressed up as a forum post; real posts are never inside it
            '.prog-rg-grid > :has(> .samItem)', // the cell too, so the grid has no holes
            // opening ad that closes after a few seconds
            '[class^="prog-isx"]', '[class*=" prog-isx"]',
@@ -79,5 +80,11 @@ self.MAGEN_SITE_RULES = {
     unlock: [':is(html,body).is-modalOpen:has(.overlay-content > .blockMessage > .samItem)'],
     remove: ['.prog-isx-pool'], // the opening ad is picked from here; with no pool there is none
     scripts: ['adBlockAction', 'samOverlay']
+  },
+  // Not a.tcs-card: that is how the forum shows its own road-test topics.
+  'rechavimzelaze.ovh': {
+    hide: ['#top-ad-widget', '#bottom-ads', '.forum-inline-ad', '.ec-ad'],
+    remove: [],
+    scripts: []
   }
 };

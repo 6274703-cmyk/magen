@@ -116,7 +116,7 @@ const PROG_PAGE = `<!doctype html><body><div id="top" class="p-pageWrapper"><h1 
 <script>const it = document.querySelector('.prog-isx-pool .samItem');
 if (it) { const o = document.createElement('div'); o.className = 'overlay'; o.id = 'ad1'; o.style.cssText = 'position:fixed;inset:0'; o.append(it); document.body.append(o); }</script>
 <div class="prog-rg-grid"><div id="ad2" style="width:286px;height:224px"><div class="samItem"><a class="prog-rg-card is-ad">x</a></div></div><div id="ok2"><a class="prog-rg-card">y</a></div></div>
-<div class="samBannerUnit2" id="ad3">b</div></div>
+<div class="samBannerUnit2" id="ad3">b</div><div class="prog-tmx-slot" id="ad4"><article class="message message--post samItem">ad</article></div><article class="message message--post" id="ok3">post</article></div>
 <style>.is-modalOpen{overflow:hidden!important}</style><script>setTimeout(() => { const open = (id, inner) => { document.body.classList.add('is-modalOpen');
 document.querySelector('#top').insertAdjacentHTML('beforeend', '<div class="overlay-container is-active" id="' + id + '" style="position:fixed;inset:0"><div class="overlay"><a class="js-overlayClose">x</a><div class="overlay-content">' + inner + '</div></div></div>'); };
 open('okLogin', '<div class="blockMessage">login</div>'); open('adWindow', '<div class="blockMessage"><div class="samItem"><div><a href="https://shop.test/"><img></a></div></div></div>');
