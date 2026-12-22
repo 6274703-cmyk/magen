@@ -44,6 +44,7 @@ lib/storage.js       סכמת ההגדרות וברירות מחדל
 lib/i18n.js          עברית/אנגלית, RTL
 content/site-rules.js  סלקטורים לפי אתר (jdn, hm-news, kore, bahazit, prog)
 content/boxes.js       זיהוי באנרים לפי מבנה: תמונה או מסגרת עם כפתור X
+content/marked.js      כל אתר: הסתרת מה שהאתר עצמו סימן כפרסומת ("פרסומת", rel=sponsored)
 content/quiet.js       הסתרה שקטה לאתרים שבודקים את הפרסומות, והסרת חלונות "כבה את החוסם"
 content/cosmetic.js    הסתרה + מנוע ההסרה
 content/stealth.js     רץ בדף לפני קוד האתר, מנטרל ספריות זיהוי

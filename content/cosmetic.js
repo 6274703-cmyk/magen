@@ -67,6 +67,7 @@
     self.MAGEN_PICK_STYLE = quiet.size ? self.MAGEN_QUIET.STYLE : '';
     if (stealth || popups.length) self.MAGEN_QUIET.start(popups); else self.MAGEN_QUIET.stop();
     if (boxes) self.MAGEN_BOXES.start(); else self.MAGEN_BOXES.stop();
+    if (mode !== 'minimal' && !quiet.size) self.MAGEN_MARKED.start(); else self.MAGEN_MARKED.stop();
     startEngine([...remove].filter(validSelector), [...scripts]);
     log('active on', HOST, { mode, stealth, hide: active.length, remove: remove.size, scripts: scripts.size });
     scheduleReport(active);
@@ -75,6 +76,7 @@
   function teardown() {
     setCss('');
     self.MAGEN_BOXES.stop();
+    self.MAGEN_MARKED.stop();
     self.MAGEN_QUIET.stop();
     if (observer) { observer.disconnect(); observer = null; }
   }

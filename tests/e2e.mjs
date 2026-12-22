@@ -130,6 +130,24 @@ const HM_PAGE = `<!doctype html><body><main id="ok1"><div id="ad1"><a href="${T}
 <article id="ok3"><h1>story</h1><p>a</p><div id="ad3"><a href="${T}">b</a></div><p id="ok4">b</p><p>c</p></article>
 <div id="ok5"><p>a</p><a id="ad4" href="${T}">b</a><p>b</p></div>`;
 
+// any site: ads that the site itself marks. ad* must vanish, ok* must stay
+const MARKED_PAGE = `<!doctype html><body><h1 id="ok1">site</h1><nav id="ok2"><a aria-label="פרסומת" href="/ads"><img style="width:120px;height:50px"></a></nav>
+<ul><li id="ok3">post</li><div id="ad1"><div>פרסומת</div><script></script><div><a href="https://shop.test/" rel="noopener sponsored"><img style="width:728px;height:90px;display:block"></a><span>מופעל ע"י <b>רשת</b></span></div></div><li id="ok4">post</li>
+<div id="ad2"><div>פרסומת</div><div><iframe title="פרסומת" style="width:728px;height:90px;display:block" srcdoc="x"></iframe></div></div></ul>
+<article id="ad3" aria-label="פרסומת: חברה"><h3>promo</h3><p>text</p></article><article id="ok5" aria-label="פרסומת באינטרנט היא נושא הכתבה"><img style="width:728px;height:90px;display:block"><p>text</p></article>
+<div id="ad4"><div>פרסומת</div><div><div><a href="https://a.test/" rel="sponsored"><img style="width:200px;height:200px"></a></div><div><a href="https://b.test/" rel="sponsored"><img style="width:200px;height:200px"></a></div></div></div>
+<div id="ok6" style="width:220px"><a href="https://shop.test/p" rel="sponsored"><img id="ok7" style="width:200px;height:200px"></a><h3>product</h3><span>49 ILS</span></div>
+<article id="ok8"><p>review <a id="ok9" href="https://shop.test/r" rel="sponsored">link</a></p><figure><a href="https://shop.test/r" rel="sponsored"><img id="ok10" style="width:728px;height:90px;display:block"></a></figure></article>
+<div id="shell"><div><a href="https://c.test/" rel="sponsored"><img style="width:728px;height:90px;display:block"></a></div><div id="slot"></div></div>
+<button id="ok11" aria-label="פרסומת"><img style="width:120px;height:50px"></button>
+<script>setTimeout(() => { slot.innerHTML = '<p id="ok12">late content</p>'; }, 700)</script>`;
+const markedWrong = async context => {
+  const p = await context.newPage();
+  await p.goto('http://plain.test.com/marked'); await p.waitForTimeout(1500);
+  const w = await p.evaluate(() => [...document.querySelectorAll('[id^=ad],[id^=ok]')].filter(e => e.checkVisibility() === e.id.startsWith('ad')).map(e => e.id));
+  await p.close(); return w;
+};
+
 // any site: class names and servers that only the wide lists know, plus things that must survive
 const WIDE_PAGE = `<!doctype html><body><h1 id="ok1">site</h1>
 <div class="ad-leaderboard" id="ad1">a<img></div><div id="ad_300x250"><b id="ad2">x</b></div>
@@ -145,7 +163,7 @@ const server = createServer((q, s) => {
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -243,6 +261,8 @@ try {
   check('same on a page with a strict CSP', () => { undetected(b); assert.deepEqual(b.adHits, []); });
 
   const vid = await videoState(ctx); show(vid);
+  const em = await markedWrong(ctx);
+  check('ads the site marks itself are hidden, the rest stays', () => assert.deepEqual(em, []));
   check('video ads are skipped, unknown players are left alone', () => assert.deepEqual(vid, VIDEO_OK));
 
   const wb = await wrongBanners(ctx);
@@ -321,6 +341,8 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   const late = await up.evaluate(async () => { document.body.insertAdjacentHTML('beforeend', '<video id="late" class="video-before-init video-js"></video>');
     await new Promise(r => setTimeout(r, 200)); const v = document.getElementById('late'); const r = v.className + v.controls; v.remove(); return r; });
   check('kore: a player that has not started yet is left as it is', () => assert.equal(late, 'video-before-init video-jsfalse'));
+  const um = await markedWrong(us);
+  check('ads the site marks itself are hidden, the rest stays', () => assert.deepEqual(um, []));
   const uwb = await wrongBanners(us);
   check('site banners hidden, articles kept', () => assert.deepEqual(uwb, []));
   const q2 = await quietState(us);
