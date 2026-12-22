@@ -133,7 +133,7 @@ const HM_PAGE = `<!doctype html><body><main id="ok1"><div id="ad1"><a href="${T}
 // any site: ads that the site itself marks. ad* must vanish, ok* must stay
 const MARKED_PAGE = `<!doctype html><body><h1 id="ok1">site</h1><nav id="ok2"><a aria-label="פרסומת" href="/ads"><img style="width:120px;height:50px"></a></nav>
 <ul><li id="ok3">post</li><div id="ad1"><div>פרסומת</div><script></script><div><a href="https://shop.test/" rel="noopener sponsored"><img style="width:728px;height:90px;display:block"></a><span>מופעל ע"י <b>רשת</b></span></div></div><li id="ok4">post</li>
-<div id="ad2"><div>פרסומת</div><div><iframe title="פרסומת" style="width:728px;height:90px;display:block" srcdoc="x"></iframe></div></div></ul>
+<div id="ad2"><div>פרסומת</div><div><iframe title="פרסומת" style="width:728px;height:90px;display:block" srcdoc="x"></iframe><a href="https://d.test/" style="position:absolute"></a></div></div></ul>
 <article id="ad3" aria-label="פרסומת: חברה"><h3>promo</h3><p>text</p></article><article id="ok5" aria-label="פרסומת באינטרנט היא נושא הכתבה"><img style="width:728px;height:90px;display:block"><p>text</p></article>
 <div id="ad4"><div>פרסומת</div><div><div><a href="https://a.test/" rel="sponsored"><img style="width:200px;height:200px"></a></div><div><a href="https://b.test/" rel="sponsored"><img style="width:200px;height:200px"></a></div></div></div>
 <div id="ok6" style="width:220px"><a href="https://shop.test/p" rel="sponsored"><img id="ok7" style="width:200px;height:200px"></a><h3>product</h3><span>49 ILS</span></div>

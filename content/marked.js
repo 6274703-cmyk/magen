@@ -30,6 +30,7 @@ self.MAGEN_MARKED = (() => {
         if (n.nodeType === 3) { text += n.data + ' '; continue; }
         if (n.nodeType !== 1 || n === ad || hidden.has(n) || n.matches(SILENT)) continue;
         if (n.contains(ad)) { if (!walk(n)) return false; continue; }
+        if (n.matches('a[href]') && !n.firstElementChild && !n.textContent.trim()) continue; // a see-through link laid over the ad
         // an empty element may be waiting for its content
         if (n.matches(MEDIA) || !n.textContent.trim()) return false;
         if (!walk(n)) return false;
