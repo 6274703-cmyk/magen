@@ -128,7 +128,13 @@ startWideHiding();
 // --- menu: hide one specific ad. Choices are kept by Tampermonkey and survive script updates.
 if (window.top === window) {
   GM_registerMenuCommand('בחירת פרסומת להסתרה', openPicker);
-  GM_registerMenuCommand('ביטול ההסתרה האחרונה באתר הזה', () => { mine.set(mine.get().slice(0, -1)); refreshHiding(); });
+  GM_registerMenuCommand('ביטול ההסתרה האחרונה באתר הזה', () => { mine.undo(); refreshHiding(); });
+  if (oldPicks || GM_listValues().some(k => k.startsWith('hide:') && GM_getValue(k, []).length)) {
+    GM_registerMenuCommand(oldPicks ? 'התעלמות מההסתרות הישנות שלי' : 'החזרת ההסתרות הישנות שלי', () => {
+      GM_setValue('oldPicks', !oldPicks);
+      location.reload();
+    });
+  }
   if (wideOn || GM_getValue(wideKey, false)) GM_registerMenuCommand(wideOn ? 'כיבוי החסימה הרחבה באתר הזה' : 'הפעלת החסימה הרחבה באתר הזה', () => {
     GM_setValue(wideKey, wideOn);
     location.reload();
@@ -138,7 +144,7 @@ if (window.top === window) {
     alert('הדוח הועתק. אפשר להדביק אותו ל-Claude.\nהוא כולל את מבנה הדף וכתובות, בלי הטקסט שבדף.');
   });
   GM_registerMenuCommand('העתקת כל ההסתרות שלי', () => {
-    const lines = GM_listValues().filter(k => k.startsWith('hide:')).flatMap(k => GM_getValue(k, []).map(s => `${k.slice(5)}##${s}`));
+    const lines = GM_listValues().filter(k => /^(?:hide|pick):/.test(k)).flatMap(k => GM_getValue(k, []).map(s => `${k.slice(5)}##${s}`));
     if (lines.length) GM_setClipboard(lines.join('\n'));
     alert(lines.length ? `הועתקו ${lines.length} הסתרות` : 'עדיין לא בחרת פרסומות להסתרה');
   });

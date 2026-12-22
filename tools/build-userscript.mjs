@@ -80,8 +80,18 @@ ${read('content/stealth.js')}
 ${read('content/video.js')}
 
 // selectors the user picked on this site
-const mineKey = 'hide:' + location.hostname.toLowerCase().replace(/^www\\./, '');
-const mine = { get: () => GM_getValue(mineKey, []), set: list => GM_setValue(mineKey, list) };
+// Picks made before 1.7 ('hide:') are set aside, not deleted, so that they don't mask what the
+// built-in rules miss. A menu command brings them back. Picks made since are under 'pick:'.
+const oldPicks = GM_getValue('oldPicks', false);
+const pickHost = location.hostname.toLowerCase().replace(/^www\\./, '');
+const mine = {
+  get: () => [...(oldPicks ? GM_getValue('hide:' + pickHost, []) : []), ...GM_getValue('pick:' + pickHost, [])],
+  add: sel => GM_setValue('pick:' + pickHost, [...new Set([...GM_getValue('pick:' + pickHost, []), sel])]),
+  undo: () => {
+    const key = GM_getValue('pick:' + pickHost, []).length || !oldPicks ? 'pick:' : 'hide:';
+    GM_setValue(key + pickHost, GM_getValue(key + pickHost, []).slice(0, -1));
+  }
+};
 
 // The extension's element picker, with its storage calls answered by the userscript.
 function openPicker() {
@@ -89,7 +99,7 @@ function openPicker() {
     storage: { local: { get: async () => ({ settings: { lang: 'he' } }) } },
     runtime: {
       sendMessage: async ({ selector }) => {
-        mine.set([...new Set([...mine.get(), selector])]);
+        mine.add(selector);
         refreshHiding();
         return { ok: true };
       }

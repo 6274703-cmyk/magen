@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.7.0
+// @version      1.7.1
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -842,8 +842,18 @@ self.MAGEN_QUIET = (() => {
 })();
 
 // selectors the user picked on this site
-const mineKey = 'hide:' + location.hostname.toLowerCase().replace(/^www\./, '');
-const mine = { get: () => GM_getValue(mineKey, []), set: list => GM_setValue(mineKey, list) };
+// Picks made before 1.7 ('hide:') are set aside, not deleted, so that they don't mask what the
+// built-in rules miss. A menu command brings them back. Picks made since are under 'pick:'.
+const oldPicks = GM_getValue('oldPicks', false);
+const pickHost = location.hostname.toLowerCase().replace(/^www\./, '');
+const mine = {
+  get: () => [...(oldPicks ? GM_getValue('hide:' + pickHost, []) : []), ...GM_getValue('pick:' + pickHost, [])],
+  add: sel => GM_setValue('pick:' + pickHost, [...new Set([...GM_getValue('pick:' + pickHost, []), sel])]),
+  undo: () => {
+    const key = GM_getValue('pick:' + pickHost, []).length || !oldPicks ? 'pick:' : 'hide:';
+    GM_setValue(key + pickHost, GM_getValue(key + pickHost, []).slice(0, -1));
+  }
+};
 
 // The extension's element picker, with its storage calls answered by the userscript.
 function openPicker() {
@@ -851,7 +861,7 @@ function openPicker() {
     storage: { local: { get: async () => ({ settings: { lang: 'he' } }) } },
     runtime: {
       sendMessage: async ({ selector }) => {
-        mine.set([...new Set([...mine.get(), selector])]);
+        mine.add(selector);
         refreshHiding();
         return { ok: true };
       }
@@ -1319,7 +1329,13 @@ startWideHiding();
 // --- menu: hide one specific ad. Choices are kept by Tampermonkey and survive script updates.
 if (window.top === window) {
   GM_registerMenuCommand('בחירת פרסומת להסתרה', openPicker);
-  GM_registerMenuCommand('ביטול ההסתרה האחרונה באתר הזה', () => { mine.set(mine.get().slice(0, -1)); refreshHiding(); });
+  GM_registerMenuCommand('ביטול ההסתרה האחרונה באתר הזה', () => { mine.undo(); refreshHiding(); });
+  if (oldPicks || GM_listValues().some(k => k.startsWith('hide:') && GM_getValue(k, []).length)) {
+    GM_registerMenuCommand(oldPicks ? 'התעלמות מההסתרות הישנות שלי' : 'החזרת ההסתרות הישנות שלי', () => {
+      GM_setValue('oldPicks', !oldPicks);
+      location.reload();
+    });
+  }
   if (wideOn || GM_getValue(wideKey, false)) GM_registerMenuCommand(wideOn ? 'כיבוי החסימה הרחבה באתר הזה' : 'הפעלת החסימה הרחבה באתר הזה', () => {
     GM_setValue(wideKey, wideOn);
     location.reload();
@@ -1329,7 +1345,7 @@ if (window.top === window) {
     alert('הדוח הועתק. אפשר להדביק אותו ל-Claude.\nהוא כולל את מבנה הדף וכתובות, בלי הטקסט שבדף.');
   });
   GM_registerMenuCommand('העתקת כל ההסתרות שלי', () => {
-    const lines = GM_listValues().filter(k => k.startsWith('hide:')).flatMap(k => GM_getValue(k, []).map(s => `${k.slice(5)}##${s}`));
+    const lines = GM_listValues().filter(k => /^(?:hide|pick):/.test(k)).flatMap(k => GM_getValue(k, []).map(s => `${k.slice(5)}##${s}`));
     if (lines.length) GM_setClipboard(lines.join('\n'));
     alert(lines.length ? `הועתקו ${lines.length} הסתרות` : 'עדיין לא בחרת פרסומות להסתרה');
   });

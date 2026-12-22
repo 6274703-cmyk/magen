@@ -392,6 +392,18 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
     assert.deepEqual(now, ['none', 'block']); assert.deepEqual(later, ['none', 'block']);
     assert.equal(copied, 'news.test.com###pickMe'); assert.deepEqual(undone, ['block', 'block']);
   });
+  // picks from before 1.7 are ignored until the user asks for them, and are never deleted
+  await up.evaluate(() => localStorage.setItem('hide:news.test.com', '["#keep"]'));
+  await up.reload(); await up.waitForTimeout(200);
+  const aside = await shown();
+  await up.evaluate(() => menu['החזרת ההסתרות הישנות שלי']()); await up.waitForTimeout(500);
+  const back = await shown();
+  await up.evaluate(() => menu['התעלמות מההסתרות הישנות שלי']()); await up.waitForTimeout(500);
+  const kept = await up.evaluate(() => localStorage.getItem('hide:news.test.com'));
+  check('old picks are set aside, can come back, and are not deleted', () => {
+    assert.deepEqual(aside, ['block', 'block']); assert.deepEqual(back, ['block', 'none']); assert.equal(kept, '["#keep"]');
+  });
+  await up.evaluate(() => localStorage.removeItem('hide:news.test.com'));
   // outer -> largest child (B) -> next sibling (A) -> parent -> child again returns to A
   await up.goto('http://news.test.com/pick'); await up.waitForTimeout(200);
   const box = await up.evaluate(() => { const r = outer.getBoundingClientRect(); return [r.left + 5, r.top + 5]; });
