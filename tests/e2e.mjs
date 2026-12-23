@@ -91,6 +91,7 @@ const KORE_PAGE = `<!doctype html><body style="margin:0"><h1 id="ok1">site</h1>
 <section id="ok2"><article id="ok3"><a href="/viewArticle/2">news</a><h3>n</h3><img></article><article id="ad3"><a href="${CAP}">promo</a></article></section>
 <div id="ad4"><h2>מקודם</h2><article><a href="${CAP}">p</a></article><article><a href="${CAP}">p</a></article></div>
 <div id="ok4" style="position:fixed;inset:0"><img style="width:100%;height:100%"><b>X</b></div>
+<div id="ok5"><p id="ok6">text of the story</p><div class="ultracap"><article id="ad6"><a href="${CAP}">p</a></article></div><p id="ok7">more text</p></div>
 <script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div id="ad5"><img style="width:728px;height:90px"><i>×</i></div>'), 100)</script>`;
 // emess: the opening ad's dark layer, and promoted cards that differ from real ones only in their link
 const EMESS_PAGE = `<!doctype html><body><h1 id="ok1">more <a id="ad1" class="clicka" href="https://clicka1.co.il/">Powered by</a></h1>

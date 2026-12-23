@@ -54,7 +54,8 @@ self.MAGEN_SITE_RULES = {
     hide: ['#bottomFixed', 'a[href*="utm_medium=banner" i]', 'a[href*="clicka1.co.il"]',
            // promoted cards, and whole sections that hold nothing but promoted cards
            'article:has(a[href*="Utype=capsule" i]):not(:has(h1))',
-           'div:has(article a[href*="Utype=capsule" i]):not(:has(h1, article a:not([href*="Utype=capsule" i]), article p ~ p ~ p))'],
+           // (a story's own text can have promoted cards inside it: any paragraph or picture outside a card keeps the box)
+           'div:has(article a[href*="Utype=capsule" i]):not(:has(h1, figure, p:not(article p), article a:not([href*="Utype=capsule" i]), article p ~ p ~ p))'],
     remove: [],
     scripts: []
   },
