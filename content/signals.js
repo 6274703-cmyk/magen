@@ -53,7 +53,7 @@ self.MAGEN_SIGNALS = (() => {
     for (const m of [a, ...a.querySelectorAll(MEDIA)]) {
       const { width: w, height: h } = m.getBoundingClientRect();
       if (SIZES.some(([x, y]) => Math.abs(w - x) <= 3 && Math.abs(h - y) <= 3)) return true;
-      if ((h >= 50 && w >= 300 && w / h >= 3) || (h >= 300 && w >= 100 && h / w >= 1.8)) return true;
+      if ((h >= 50 && w >= 250 && w / h >= 3) || (h >= 300 && w >= 100 && h / w >= 1.8)) return true;
     }
     return false;
   }
@@ -80,7 +80,7 @@ self.MAGEN_SIGNALS = (() => {
     const counter = COUNTER.test(u.hostname) || COUNTER_PATH.test(u.pathname);
     if (out && !social) signs.push('out');
     if (counter) signs.push('counter');
-    if (counter || (out && CAMPAIGN.test(u.search))) signs.push('tracked');
+    if (counter || CAMPAIGN.test(u.search)) signs.push('tracked');
     const media = a.querySelector(MEDIA);
     const card = cardOf(a);
     if (!media && !card.querySelector(MEDIA)) return null; // plain text links are left alone
@@ -96,7 +96,7 @@ self.MAGEN_SIGNALS = (() => {
     if (bare) {
       // a picture inside running text or with a caption belongs to the article
       const p = a.closest('p,figure,td');
-      if (p && words(p).length > 3) return { a, card: a, signs: [], bare };
+      if (!counter && p && words(p).length > 3) return { a, card: a, signs: [], bare };
       if (bannerShape(a)) signs.push('shape');
     } else if (out && !social) {
       const own = looks.get(look(a));
