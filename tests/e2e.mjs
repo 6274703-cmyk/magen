@@ -150,6 +150,40 @@ const MARKED_PAGE = `<!doctype html><body><h1 id="ok1">site</h1><nav id="ok2"><a
 <div id="shell"><div><a href="https://c.test/" rel="sponsored"><img style="width:728px;height:90px;display:block"></a></div><div id="slot"></div></div>
 <button id="ok11" aria-label="פרסומת"><img style="width:120px;height:50px"></button>
 <script>setTimeout(() => { slot.innerHTML = '<p id="ok12">late content</p>'; }, 700)</script>`;
+// Players that show an ad first. The sound files stand for videos, 20 seconds each.
+const VAST = '<?xml version="1.0"?>\n<VAST version="3.0"><Ad id="1"><InLine></InLine></Ad></VAST>';
+const PREROLL_PAGE = `<!doctype html><body style="margin:0">
+<div id="p1" class="video-js"><video width="400" height="200"></video></div>
+<div id="p2"><video width="400" height="200"></video><div class="cd">ניתן לדלג על הפרסומת בעוד 5</div></div>
+<div id="p3"><video width="400" height="200"></video><div>כתבה על דילוג</div></div>
+<script>
+const wav = n => { const b = new DataView(new ArrayBuffer(44 + 8000 * 20)); const s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); b.setUint32(4, 36 + 160000, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); s(36, 'data'); b.setUint32(40, 160000, true);
+  for (let i = 44; i < 160044; i++) b.setUint8(i, 128); return URL.createObjectURL(new Blob([b], { type: 'audio/wav' })) + '#' + n; };
+window.go = async () => {
+  const out = {}, x = (type, url) => new Promise(ok => { const r = new XMLHttpRequest(); r.open('GET', url); r.responseType = type; r.onload = () => ok(r); r.send(); });
+  const ads = t => (t.match(/<Ad\\b/g) || []).length;
+  out.fetch = ads(await (await fetch('/anyname')).text()); out.xhr = ads((await x('', '/anyname')).responseText);
+  const r = await x('document', '/anyname'); out.doc = [r.response.documentElement.nodeName, r.response.querySelectorAll('Ad').length, r.responseXML === r.response];
+  out.parsed = new DOMParser().parseFromString('<VAST><Ad/></VAST>', 'text/xml').querySelectorAll('Ad').length;
+  out.rss = [ads(await (await fetch('/feed')).text()), (await x('document', '/feed')).response.querySelectorAll('Ad').length];
+  for (const [p, on, off] of [[p1, () => p1.classList.add('vjs-ad-playing'), () => p1.classList.remove('vjs-ad-playing')], [p2, () => {}, () => p2.querySelector('.cd').remove()]]) {
+    const v = p.querySelector('video'); on(); v.src = wav('ad');
+    v.addEventListener('ended', () => { off(); v.src = wav('video'); v.play(); }, { once: true }); v.play();
+  }
+  const v3 = p3.querySelector('video'); v3.src = wav('video'); v3.play();
+  await new Promise(ok => setTimeout(ok, 2500));
+  out.players = [p1, p2, p3].map(p => { const v = p.querySelector('video'); return [v.src.split('#')[1], v.paused, v.muted, v.currentTime > 0.3 && v.currentTime < 4].join(' '); });
+  return out;
+};
+</script>`;
+const PREROLL_OK = { fetch: 0, xhr: 0, doc: ['VAST', 0, true], parsed: 0, rss: [1, 1], players: Array(3).fill('video false false true') };
+const prerollState = async context => {
+  const p = await context.newPage();
+  await p.goto('http://plain.test.com/preroll'); await p.waitForTimeout(300);
+  const r = await p.evaluate(() => go()); await p.close(); return r;
+};
 const markedWrong = async context => {
   const p = await context.newPage();
   await p.goto('http://plain.test.com/marked'); await p.waitForTimeout(1500);
@@ -172,13 +206,14 @@ const server = createServer((q, s) => {
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : q.headers.host.includes('emess') ? EMESS_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  if (/^\/(anyname|feed)/.test(q.url)) { s.setHeader('content-type', 'text/xml'); s.end(q.url.startsWith('/feed') ? '<rss><Ad>a real tag</Ad></rss>' : VAST); return; }
+  s.end(q.url.startsWith('/preroll') ? PREROLL_PAGE : q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : q.headers.host.includes('emess') ? EMESS_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
 const profile = mkdtempSync(join(tmpdir(), 'magen-'));
 const launch = { channel: 'chromium', headless: true, executablePath: process.env.CHROME_PATH || undefined };
-const args = ['--no-proxy-server', '--no-sandbox',
+const args = ['--autoplay-policy=no-user-gesture-required', '--no-proxy-server', '--no-sandbox',
     `--host-resolver-rules=MAP * 127.0.0.1:${port}`, '--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable'];
 const ctx = await chromium.launchPersistentContext(profile, {
   ...launch, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, ...args]
@@ -270,6 +305,8 @@ try {
   check('same on a page with a strict CSP', () => { undetected(b); assert.deepEqual(b.adHits, []); });
 
   const vid = await videoState(ctx); show(vid);
+  const epr = await prerollState(ctx); show(epr);
+  check('the ad before a video is skipped on any site, the video plays', () => assert.deepEqual(epr, PREROLL_OK));
   const em = await markedWrong(ctx);
   check('ads the site marks itself are hidden, the rest stays', () => assert.deepEqual(em, []));
   check('video ads are skipped, unknown players are left alone', () => assert.deepEqual(vid, VIDEO_OK));
@@ -339,6 +376,8 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   await us.route(/adnxs|googlesyndication/, r => r.abort());
   const p2 = await parser();
   check('same when a network filter blocks them first', () => assert.deepEqual(p2, WANT));
+  const upr = await prerollState(us); show(upr);
+  check('the ad before a video is skipped on any site, the video plays', () => assert.deepEqual(upr, PREROLL_OK));
   const uv = await videoState(us); show(uv);
   check('video ads are skipped', () => assert.deepEqual(uv, VIDEO_OK));
   await up.goto('http://www.kore.co.il/banners');

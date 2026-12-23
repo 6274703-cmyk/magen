@@ -108,7 +108,7 @@ function openPicker() {
 ${indent(read('content/picker.js'))}
 }
 
-${read('userscript/main.js').replace('//#wide', () => read('userscript/wide.js'))}
+${read('userscript/main.js').replace('//#wide', () => read('userscript/wide.js')).replace('//#preroll', () => read('content/preroll.js'))}
 
 ${read('userscript/report.js')}
 })(unsafeWindow);

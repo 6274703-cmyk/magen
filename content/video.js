@@ -1,5 +1,5 @@
 // Magen video layer: plays the content directly instead of the site's ad-first player.
-// Runs only on the sites below. Markup knowledge comes from the Cleaner And Helper extension.
+// Site players: only on the sites below. FV Flowplayer with an ad first in its list: anywhere. Markup knowledge comes from the Cleaner And Helper extension.
 // If the real video can't be identified or can't be played natively, the original player stays.
 (() => {
   const HOST = location.hostname.toLowerCase().replace(/^www\./, '');
@@ -63,7 +63,17 @@
   }
 
   const key = Object.keys(SITES).find(k => HOST === k || HOST.endsWith('.' + k));
-  if (!key) return;
+  if (!key) {
+    // the player's own data names the ad ("Video Ad" or a click address), so no site list is needed
+    const start = () => {
+      for (const p of document.querySelectorAll('div.flowplayer:not([data-magen])')) {
+        const list = [...(p.parentNode?.querySelectorAll('div.fp-playlist-external a[data-item]') || [])].map(a => parse(a.dataset.item));
+        if ([parse(p.dataset.item), ...list].some(x => x && isAd(x))) try { flowplayer(p); } catch (e) { console.debug('[Magen] video', e); }
+      }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+    return;
+  }
   const run = () => {
     for (const [sel, fn] of Object.entries(SITES[key])) {
       for (const el of document.querySelectorAll(sel)) {

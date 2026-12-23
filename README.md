@@ -42,6 +42,7 @@ lib/block-sets.js    רשימות הדומיינים המובנות (מקור ל
 lib/stealth-rules.js כללי התחליפים ורישום סקריפט מניעת הזיהוי
 lib/storage.js       סכמת ההגדרות וברירות מחדל
 lib/i18n.js          עברית/אנגלית, RTL
+content/preroll.js     דילוג על הפרסומת שלפני סרטון, בכל אתר
 content/site-rules.js  סלקטורים לפי אתר (jdn, hm-news, kore, emess, bahazit, prog)
 content/boxes.js       זיהוי באנרים לפי מבנה: תמונה או מסגרת עם כפתור X
 content/marked.js      כל אתר: הסתרת מה שהאתר עצמו סימן כפרסומת ("פרסומת", rel=sponsored)

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.7.3
+// @version      1.8.0
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.7.3';
+const VERSION = '1.8.0';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -793,7 +793,7 @@ self.MAGEN_QUIET = (() => {
 })();
 
 // Magen video layer: plays the content directly instead of the site's ad-first player.
-// Runs only on the sites below. Markup knowledge comes from the Cleaner And Helper extension.
+// Site players: only on the sites below. FV Flowplayer with an ad first in its list: anywhere. Markup knowledge comes from the Cleaner And Helper extension.
 // If the real video can't be identified or can't be played natively, the original player stays.
 (() => {
   const HOST = location.hostname.toLowerCase().replace(/^www\./, '');
@@ -857,7 +857,17 @@ self.MAGEN_QUIET = (() => {
   }
 
   const key = Object.keys(SITES).find(k => HOST === k || HOST.endsWith('.' + k));
-  if (!key) return;
+  if (!key) {
+    // the player's own data names the ad ("Video Ad" or a click address), so no site list is needed
+    const start = () => {
+      for (const p of document.querySelectorAll('div.flowplayer:not([data-magen])')) {
+        const list = [...(p.parentNode?.querySelectorAll('div.fp-playlist-external a[data-item]') || [])].map(a => parse(a.dataset.item));
+        if ([parse(p.dataset.item), ...list].some(x => x && isAd(x))) try { flowplayer(p); } catch (e) { console.debug('[Magen] video', e); }
+      }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+    return;
+  }
   const run = () => {
     for (const [sel, fn] of Object.entries(SITES[key])) {
       for (const el of document.querySelectorAll(sel)) {
@@ -1236,6 +1246,87 @@ function startWideHiding() {
   }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'id'] });
   document.addEventListener('DOMContentLoaded', () => scan(document.documentElement));
   if (document.documentElement) scan(document.documentElement);
+}
+if (wideOn) {
+// Any site: skips the ad that runs before a video. The video itself is never touched.
+// Page world, document_start, every frame (players often sit in an iframe).
+// 1) Players ask for the ad in a standard format, VAST or VMAP. Whatever address it comes from, the
+//    page reads the standard "no ad" answer instead, which players follow with the video itself.
+// 2) An ad that plays anyway is recognised by what its player says about it, muted and run to its end.
+(() => {
+  if (/(^|\.)youtube(?:-nocookie)?\.com$/.test(location.hostname)) return; // has its own way with ads
+
+  const AD_TEXT = /^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]{0,300}?-->\s*)?<(VAST|VideoAdServingTemplate|(?:vmap:)?VMAP)\b/;
+  const EMPTY = root => /VMAP/.test(root)
+    ? '<vmap:VMAP xmlns:vmap="http://www.iab.net/videosuite/vmap" version="1.0"></vmap:VMAP>'
+    : '<VAST version="3.0"></VAST>';
+  const clean = text => { const m = typeof text === 'string' && AD_TEXT.exec(text.slice(0, 1000)); return m ? EMPTY(m[1]) : text; };
+
+  const parser = window.DOMParser.prototype;
+  const parse = parser.parseFromString;
+  parser.parseFromString = function (text, type) { return parse.call(this, clean(text), type); };
+  const cleanDoc = doc => {
+    const root = doc?.documentElement?.nodeName || '';
+    return /^(?:VAST|VideoAdServingTemplate|(?:vmap:)?VMAP)$/.test(root) ? parse.call(new window.DOMParser(), EMPTY(root), 'text/xml') : doc;
+  };
+
+  const xhr = window.XMLHttpRequest.prototype;
+  const docs = new WeakMap(); // the same document on every read
+  for (const k of ['response', 'responseText', 'responseXML']) {
+    const d = Object.getOwnPropertyDescriptor(xhr, k);
+    Object.defineProperty(xhr, k, { ...d, get() {
+      const v = d.get.call(this);
+      if (typeof v === 'string') return clean(v);
+      if (v?.nodeType !== 9) return v;
+      if (!docs.has(v)) docs.set(v, cleanDoc(v));
+      return docs.get(v);
+    } });
+  }
+  const response = window.Response.prototype;
+  const { text } = response;
+  response.text = function () { return text.call(this).then(clean); };
+
+  // --- an ad that is already playing
+  const AD_STATE = '.vjs-ad-playing,.jw-flag-ads'; // set by video.js and JW Player only while an ad plays
+  const SAYS_AD = /(?:דלג|דילוג|לדלג|skip).{0,20}(?:פרסומת|מודעה|\bad\b)|(?:פרסומת|מודעה|\bad\b).{0,20}(?:דלג|דילוג|לדלג|skip)/i;
+  const LONGEST = 120; // seconds; anything longer is not taken for an ad
+  const done = new WeakMap(); // media element -> address of the ad that was ended
+  const checked = new WeakMap(); // media element -> time of the last look
+
+  // "Skip ad" shown on top of the player
+  function skipButton(media) {
+    const m = media.getBoundingClientRect();
+    let box = media.parentElement;
+    for (let i = 0; i < 4 && box?.parentElement && box !== document.body; i++) {
+      const r = box.parentElement.getBoundingClientRect();
+      if (r.width * r.height > m.width * m.height * 1.5) break;
+      box = box.parentElement;
+    }
+    if (!box || box === document.body || box.textContent.length > 3000) return null;
+    return [...box.querySelectorAll('button,[role="button"],a,div,span')]
+      .find(e => e.textContent.length < 60 && SAYS_AD.test(e.textContent) && e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) || null;
+  }
+
+  function look(e) {
+    const media = e.target;
+    if (!(media instanceof window.HTMLMediaElement) || media.paused) return;
+    if (!(media.duration > 0 && media.duration <= LONGEST) || done.get(media) === media.currentSrc) return;
+    const now = performance.now();
+    if (e.type === 'timeupdate' && now - (checked.get(media) || -1e9) < 400) return;
+    checked.set(media, now);
+    const button = media.closest(AD_STATE) ? null : skipButton(media);
+    if (!button && !media.closest(AD_STATE)) return;
+    done.set(media, media.currentSrc);
+    const { muted } = media;
+    media.muted = true;
+    // the same element often goes on to play the video
+    const restore = () => { media.muted = muted; for (const t of ['ended', 'loadstart', 'emptied']) media.removeEventListener(t, restore); };
+    for (const t of ['ended', 'loadstart', 'emptied']) media.addEventListener(t, restore);
+    media.currentTime = media.duration;
+    button?.click();
+  }
+  for (const t of ['playing', 'timeupdate', 'durationchange']) document.addEventListener(t, look, true);
+})();
 }
 const apis = CONFIG.apis.map(a => ({ match: compile(a.f), to: a.to }));
 const local = CONFIG.sites.filter(s => s.from.some(d => under(HOST, d))).map(s => compile(s.f));

@@ -6,7 +6,7 @@ import {
   ID, MAX_LIST_RULES, RULESETS, rulesetsForMode, normalizeHost, buildWhitelistRules, buildPauseRule, networkToDnr
 } from './lib/rules.js';
 import {
-  buildStealthRules, buildVideoRules, stealthScript, videoScript, NOOP, STEALTH_SCRIPT_ID, VIDEO_SCRIPT_ID
+  buildStealthRules, buildVideoRules, stealthScript, videoScript, prerollScript, NOOP, STEALTH_SCRIPT_ID, VIDEO_SCRIPT_ID, PREROLL_SCRIPT_ID
 } from './lib/stealth-rules.js';
 
 const dnr = chrome.declarativeNetRequest;
@@ -105,13 +105,13 @@ async function applyAll() {
 // Page scripts that depend on settings. Registered dynamically so that they never run on
 // allowed sites or while paused.
 async function syncScripts(s) {
-  const ids = [STEALTH_SCRIPT_ID, VIDEO_SCRIPT_ID];
+  const ids = [STEALTH_SCRIPT_ID, VIDEO_SCRIPT_ID, PREROLL_SCRIPT_ID];
   const existing = await chrome.scripting.getRegisteredContentScripts({ ids });
   if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map(x => x.id) });
   if (s.paused) return;
   const scripts = [];
   if (s.stealth) scripts.push(stealthScript([...s.whitelist, ...s.stealthOff]));
-  if (s.video) scripts.push(videoScript(s.whitelist));
+  if (s.video) scripts.push(videoScript(s.whitelist), prerollScript(s.whitelist));
   if (scripts.length) await chrome.scripting.registerContentScripts(scripts);
 }
 

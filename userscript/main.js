@@ -5,6 +5,9 @@ const HOST = location.hostname.toLowerCase().replace(/^www\./, '');
 const under = (host, domain) => host === domain || host.endsWith('.' + domain);
 const compile = f => { const [, host, path] = /^\|\|([^/]+)(.*)$/.exec(f); return u => under(u.hostname, host) && u.pathname.startsWith(path); };
 //#wide
+if (wideOn) {
+//#preroll
+}
 const apis = CONFIG.apis.map(a => ({ match: compile(a.f), to: a.to }));
 const local = CONFIG.sites.filter(s => s.from.some(d => under(HOST, d))).map(s => compile(s.f));
 const filters = CONFIG.filters.map(compile);
