@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.7.1
+// @version      1.7.2
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.7.1';
+const VERSION = '1.7.2';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -362,7 +362,8 @@ const self = {};
 self.MAGEN_GENERIC = [
   'ins.adsbygoogle', 'div[id^="div-gpt-ad"]', 'iframe[id^="google_ads_iframe"]',
   'a[aria-label="פרסומת"]', 'a[title="פרסומת"]', 'a:has(> img[alt="פרסומת"])', 'iframe[title="פרסומת"]',
-  '[id^="taboola-"]', '.trc_related_container', '.OUTBRAIN'
+  '[id^="taboola-"]', '.trc_related_container', '.OUTBRAIN',
+  'a[href*="Utype=capsule" i]' // promoted "article" of the Clicka network, used by many Hebrew news sites
 ];
 
 self.MAGEN_SITE_RULES = {
@@ -401,6 +402,16 @@ self.MAGEN_SITE_RULES = {
            // promoted cards, and whole sections that hold nothing but promoted cards
            'article:has(a[href*="Utype=capsule" i]):not(:has(h1))',
            'div:has(article a[href*="Utype=capsule" i]):not(:has(h1, article a:not([href*="Utype=capsule" i]), article p ~ p ~ p))'],
+    remove: [],
+    scripts: []
+  },
+  'emess.co.il': {
+    hide: [// opening ad: a dark layer over the whole page. Hiding only the banner in it leaves the layer.
+           '.maavaron', '.maavaron-hp',
+           // promoted cards look like articles, but lead to another site or to the paid section (/rec/)
+           'a.news-item[href^="http"]:not([href*="//emess.co.il"], [href*=".emess.co.il"])',
+           'a.news-item[href^="/rec/"]', '.home-big-in:has(> a[href^="/rec/"]:only-child)',
+           'a.clicka', '.keyz-widget'],
     remove: [],
     scripts: []
   },

@@ -92,6 +92,12 @@ const KORE_PAGE = `<!doctype html><body style="margin:0"><h1 id="ok1">site</h1>
 <div id="ad4"><h2>מקודם</h2><article><a href="${CAP}">p</a></article><article><a href="${CAP}">p</a></article></div>
 <div id="ok4" style="position:fixed;inset:0"><img style="width:100%;height:100%"><b>X</b></div>
 <script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', '<div id="ad5"><img style="width:728px;height:90px"><i>×</i></div>'), 100)</script>`;
+// emess: the opening ad's dark layer, and promoted cards that differ from real ones only in their link
+const EMESS_PAGE = `<!doctype html><body><h1 id="ok1">more <a id="ad1" class="clicka" href="https://clicka1.co.il/">Powered by</a></h1>
+<div id="ad2" class="maavaron active" style="position:fixed;inset:0;background:#000a"><div class="box"><span class="X">x</span><div class="banner"></div></div></div>
+<a id="ok2" class="news-item" href="/radio/1"><h3>news</h3></a><a id="ok3" class="news-item" href="https://www.emess.co.il/radio/2"><h3>news</h3></a>
+<a id="ad3" class="news-item" href="https://bank.test.com/?utm_source=BO_emess"><h3>promo</h3></a><a id="ad4" class="news-item" href="/rec/3"><h3>promo</h3></a>
+<div id="ad5" class="home-big-in"><a class="news-item" href="/rec/4">promo</a></div><div id="ok4" class="home-big-in"><a class="news-item" href="/radio/5">news</a></div>`;
 // hagizra: an ad slot and a pop-up with a countdown; the site looks for hidden ads and then shows a wall
 const GIZRA_PAGE = `<!doctype html><body style="margin:0"><div style="display:flex;height:600px"><main id="main" style="flex:1;background:#fff"><p id="news">news</p></main>
 <aside id="col" style="width:342px"><a id="side" href="/api/r/a1"><img style="width:300px;height:200px"></a><a href="https://mail.google.com/mail/?view=cm">ad here</a></aside></div>
@@ -163,7 +169,7 @@ const server = createServer((q, s) => {
   if (q.url.endsWith('.js')) { s.setHeader('content-type', 'text/javascript'); return s.end('window.reached = (window.reached || 0) + 1;'); }
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
-  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : q.headers.host.includes('emess') ? EMESS_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -185,7 +191,7 @@ const videoState = async context => {
 };
 const wrongBanners = async context => {
   const p = await context.newPage(), wrong = [];
-  for (const h of ['www.jdn.co.il', 'hm-news.co.il', 'www.kore.co.il', 'www.prog.co.il']) {
+  for (const h of ['www.jdn.co.il', 'hm-news.co.il', 'www.kore.co.il', 'www.emess.co.il', 'www.prog.co.il']) {
     await p.goto(`http://${h}/banners`); await p.waitForTimeout(800);
     wrong.push(...await p.evaluate(() => [...document.querySelectorAll('[id^=ad],[id^=ok]')]
       .filter(e => e.checkVisibility() === e.id.startsWith('ad')).map(e => location.hostname + ' ' + e.id)));
