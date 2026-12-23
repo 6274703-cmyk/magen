@@ -184,6 +184,27 @@ const prerollState = async context => {
   await p.goto('http://plain.test.com/preroll'); await p.waitForTimeout(300);
   const r = await p.evaluate(() => go()); await p.close(); return r;
 };
+// Ads known only by two signs together, next to look-alikes that have just one
+const S_CARD = (id, href, extra = '') => `<a id="${id}" class="card" href="${href}"><img style="width:200px;height:120px"><h3>a headline of a story</h3>${extra}</a>`;
+const S_PIC = (id, href, size) => `<div><a id="${id}" href="${href}"><img style="display:block;width:${size[0]}px;height:${size[1]}px"></a></div>`;
+const SIGNALS_PAGE = `<!doctype html><body><nav>${S_PIC('ok1', 'https://partner.example/', [300, 100])}</nav>
+<div>${[1, 2, 3, 4, 5, 6].map(i => S_CARD('ok2' + i, '/news/' + i)).join('')}${S_CARD('ok3', 'https://other.example/story')}${S_CARD('ad1', 'https://bank.example/?utm_source=site')}
+${S_CARD('ad2', 'https://lawyer.example/', '<span>מקודם</span>')}${S_CARD('ok4', '/news/9', '<span>מקודם</span>')}
+${[1, 2, 3].map(i => S_CARD('ad3' + i, '/rec/' + i, '<b>בשיתוף חברה</b>')).join('')}</div>
+${S_PIC('ad4', 'https://shop.example/', [728, 90])}${S_PIC('ad5', 'http://track.test.com/click?d=1', [350, 200])}${S_PIC('ok5', 'https://logo.example/', [150, 60])}
+${S_PIC('ok6', 'https://chat.whatsapp.com/x', [728, 90])}${S_PIC('ok7', '/contest', [728, 90])}
+<div id="ad6" style="position:relative;width:300px;height:250px"><iframe style="width:300px;height:250px;border:0" srcdoc="x"></iframe><a href="https://cars.example/" style="position:absolute;inset:0"></a></div>
+<section id="ad7">${[1, 2, 3, 4].map(i => `<a href="https://cars.example/${i}?utm_campaign=x"><img style="width:150px;height:90px">car</a>`).join('')}</section>
+<div class="bbWrapper">${S_PIC('ok8', 'https://photos.example/', [300, 250])}</div><article><p>text <a id="ok9" href="https://src.example/?utm_source=x">source</a> of the story</p>
+<figure id="ok10"><a href="https://src.example/"><img style="width:600px;height:200px"></a><figcaption>caption</figcaption></figure></article>
+${S_PIC('late', 'https://shop.example/', [728, 91])}
+<script>setTimeout(() => { late.href = '/own'; late.id = 'ok11'; document.body.append('x'); }, 600)</script>`;
+const signsWrong = async context => {
+  const p = await context.newPage();
+  await p.goto('http://plain.test.com/signs'); await p.waitForTimeout(2500);
+  const w = await p.evaluate(() => [...document.querySelectorAll('[id^=ad],[id^=ok]')].filter(e => e.checkVisibility() === e.id.startsWith('ad')).map(e => e.id));
+  await p.close(); return w;
+};
 const markedWrong = async context => {
   const p = await context.newPage();
   await p.goto('http://plain.test.com/marked'); await p.waitForTimeout(1500);
@@ -207,7 +228,7 @@ const server = createServer((q, s) => {
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
   if (/^\/(anyname|feed)/.test(q.url)) { s.setHeader('content-type', 'text/xml'); s.end(q.url.startsWith('/feed') ? '<rss><Ad>a real tag</Ad></rss>' : VAST); return; }
-  s.end(q.url.startsWith('/preroll') ? PREROLL_PAGE : q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : q.headers.host.includes('emess') ? EMESS_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/signs') ? SIGNALS_PAGE : q.url.startsWith('/preroll') ? PREROLL_PAGE : q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : q.headers.host.includes('emess') ? EMESS_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -307,6 +328,8 @@ try {
   const vid = await videoState(ctx); show(vid);
   const epr = await prerollState(ctx); show(epr);
   check('the ad before a video is skipped on any site, the video plays', () => assert.deepEqual(epr, PREROLL_OK));
+  const esw = await signsWrong(ctx);
+  check('two signs of an ad hide it, one does not', () => assert.deepEqual(esw, []));
   const em = await markedWrong(ctx);
   check('ads the site marks itself are hidden, the rest stays', () => assert.deepEqual(em, []));
   check('video ads are skipped, unknown players are left alone', () => assert.deepEqual(vid, VIDEO_OK));
@@ -389,6 +412,8 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
   const late = await up.evaluate(async () => { document.body.insertAdjacentHTML('beforeend', '<video id="late" class="video-before-init video-js"></video>');
     await new Promise(r => setTimeout(r, 200)); const v = document.getElementById('late'); const r = v.className + v.controls; v.remove(); return r; });
   check('kore: a player that has not started yet is left as it is', () => assert.equal(late, 'video-before-init video-jsfalse'));
+  const usw = await signsWrong(us);
+  check('two signs of an ad hide it, one does not', () => assert.deepEqual(usw, []));
   const um = await markedWrong(us);
   check('ads the site marks itself are hidden, the rest stays', () => assert.deepEqual(um, []));
   const uwb = await wrongBanners(us);
