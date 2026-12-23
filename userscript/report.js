@@ -40,6 +40,8 @@ function buildReport(version) {
   const add = (kind, el, url) => { if ((count[kind] = (count[kind] || 0) + 1) <= 25) lines.add(`${kind} ${url ? clean(url) + ' ' : ''}| ${path(el)}`); };
 
   for (const e of coveredBy) add('covered', e);
+  // links with a sign of an ad: "ad" were hidden by the general rule, "one" had too few signs
+  for (const x of self.MAGEN_SIGNALS.all()) if (x.signs.length) add((x.ad ? 'ad ' : 'one ') + x.signs.join('+'), x.a, x.a.href);
   for (const f of document.querySelectorAll('iframe')) add('frame', f, f.src);
   for (const a of document.querySelectorAll('a[href]')) if (outside(a) && a.querySelector('img,video,picture')) add('link', a, a.href);
   for (const e of document.querySelectorAll('[class*="sam" i],[class*="banner" i],[id*="banner" i],[class*="sponsor" i],[class*="advert" i],ins')) add('class', e);

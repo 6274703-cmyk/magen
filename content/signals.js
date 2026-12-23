@@ -26,6 +26,8 @@ self.MAGEN_SIGNALS = (() => {
   const SIZES = [[300, 250], [336, 280], [250, 250], [728, 90], [970, 90], [970, 250], [468, 60], [320, 50], [320, 100], [160, 600], [120, 600], [300, 600], [300, 100]];
   const MEDIA = 'img,video,picture,object,embed,canvas';
 
+  const VISITORS = '.bbWrapper,.message-body,.postbody,.comment,.comments,[itemprop="text"]'; // what visitors wrote
+
   const url = a => { try { const u = new URL(a.href, location.href); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
   const words = el => (el.innerText || '').replace(/\s+/g, ' ').trim();
   const look = a => a.tagName + '.' + [...a.classList].filter(c => !/\d/.test(c)).sort().join('.') + '<' + (a.parentElement?.tagName || '');
@@ -50,7 +52,9 @@ self.MAGEN_SIGNALS = (() => {
     return box;
   }
   function bannerShape(a) {
-    for (const m of [a, ...a.querySelectorAll(MEDIA)]) {
+    // the picture, not the link: a link may be as wide as the page around a small logo
+    const pictures = a.querySelectorAll(MEDIA);
+    for (const m of pictures.length ? pictures : [a]) {
       const { width: w, height: h } = m.getBoundingClientRect();
       if (SIZES.some(([x, y]) => Math.abs(w - x) <= 3 && Math.abs(h - y) <= 3)) return true;
       if ((h >= 50 && w >= 250 && w / h >= 3) || (h >= 300 && w >= 100 && h / w >= 1.8)) return true;
@@ -82,21 +86,25 @@ self.MAGEN_SIGNALS = (() => {
     if (counter) signs.push('counter');
     if (counter || CAMPAIGN.test(u.search)) signs.push('tracked');
     const media = a.querySelector(MEDIA);
-    const card = cardOf(a);
-    if (!media && !card.querySelector(MEDIA)) return null; // plain text links are left alone
+    let card = cardOf(a);
+    const text = words(a);
+    // a see-through link laid over a picture, a frame or a background, with no words in the box
+    const cover = !media && !text && !!a.parentElement && words(a.parentElement).length <= 3;
+    if (!media && !cover && !card.querySelector(MEDIA)) return null; // plain text links are left alone
     if (a.closest('nav,[role="navigation"],form,[contenteditable="true"]')) return null;
     if (!signs.length && a.textContent.length > 600) return null;
+    if (/\bugc\b/i.test(a.rel) || a.closest(VISITORS)) return null;
     if (labelled(card)) {
       signs.push('label');
       if (!out && sections.has(part(u))) signs.push('section');
     }
     if (!signs.length) return null;
-    const text = words(a);
-    const bare = media && (text.length <= 3 || LABEL.test(text));
+    const bare = cover || (media && (text.length <= 3 || LABEL.test(text)));
+    if (cover && !signs.includes('label')) card = a.parentElement;
     if (bare) {
       // a picture inside running text or with a caption belongs to the article
       const p = a.closest('p,figure,td');
-      if (!counter && p && words(p).length > 3) return { a, card: a, signs: [], bare };
+      if (!counter && p && ((p.tagName === 'FIGURE' && !signs.includes('tracked')) || words(p).length > 3)) return { a, card, signs: [], bare };
       if (bannerShape(a)) signs.push('shape');
     } else if (out && !social) {
       const own = looks.get(look(a));
@@ -106,7 +114,7 @@ self.MAGEN_SIGNALS = (() => {
       const block = blockOf(a, site(u.hostname));
       if (block) { signs.push('block'); return { a, card: block, signs, bare: false }; }
     }
-    return { a, card, signs, bare };
+    return { a, card, signs, bare, cover };
   }
   // leaving the site and looking odd because of it is one sign, not two
   function isAd({ signs, bare }) {
@@ -144,7 +152,7 @@ self.MAGEN_SIGNALS = (() => {
     return links.filter(a => a.checkVisibility() && big(a)).map(a => judge(a, looks, sections)).filter(Boolean);
   }
   return {
-    ads: () => [...new Set(judgeAll().filter(isAd).map(x => (x.bare && !x.signs.includes('label') ? x.a : x.card)))],
+    ads: () => [...new Set(judgeAll().filter(isAd).map(x => (x.bare && !x.cover && !x.signs.includes('label') ? x.a : x.card)))],
     all: () => judgeAll().map(x => ({ ...x, ad: isAd(x) }))
   };
 })();

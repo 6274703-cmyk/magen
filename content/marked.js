@@ -17,7 +17,7 @@ self.MAGEN_MARKED = (() => {
   const CONTENT = 'h1,main,form,input,textarea,[contenteditable="true"]';
   const SILENT = 'script,style,noscript,template,link,meta,br';
   const hidden = new Map(); // box -> { mark, display }
-  let observer = null, timer = 0;
+  let observer = null, timer = 0, nextSigns = 0;
 
   // Messages that are ads only by their last word. Looked for just where a site rule says.
   const SIGNED = /\*\s*(?:מקודם|ממומן|פרסומת)\s*$/;
@@ -82,11 +82,12 @@ self.MAGEN_MARKED = (() => {
     return el.matches('iframe,article') || el.querySelector(MEDIA) ? el : null;
   }
 
-  function hide(ad) {
+  const address = ad => (ad.matches('a[href]') ? ad : ad.querySelector('a[href]'))?.href || '';
+  function hide(ad, bySigns = false) {
     let box = ad;
     for (let i = 0; i < 6 && box.parentElement && onlyAd(box.parentElement, box); i++) box = box.parentElement;
     if (hidden.has(box)) return;
-    hidden.set(box, { ad, display: box.style.getPropertyValue('display'), priority: box.style.getPropertyPriority('display') });
+    hidden.set(box, { ad, href: bySigns ? address(ad) : null, display: box.style.getPropertyValue('display'), priority: box.style.getPropertyPriority('display') });
     box.style.setProperty('display', 'none', 'important');
   }
   function show(box) {
@@ -100,10 +101,11 @@ self.MAGEN_MARKED = (() => {
     if (!document.body) return;
     scanSigned();
     // pages that reuse their elements: a box that is gone, or that now holds something else
-    for (const [box, { ad }] of [...hidden]) {
+    for (const [box, { ad, href }] of [...hidden]) {
       if (!box.isConnected) hidden.delete(box);
       else if (box !== ad && (!box.contains(ad) || !onlyAd(box, ad))) show(box);
-      else if (box === ad && !ad.matches(MARKS) && !ad.querySelector(MARKS)) show(box);
+      else if (href !== null && address(ad) !== href) show(box);
+      else if (href === null && box === ad && !ad.matches(MARKS) && !ad.querySelector(MARKS)) show(box);
       else if (box.style.display !== 'none') box.style.setProperty('display', 'none', 'important');
     }
     const found = [];
@@ -113,9 +115,16 @@ self.MAGEN_MARKED = (() => {
       if (ad && banner(ad)) found.push(ad); // measured before anything is hidden
     }
     for (const ad of found) if (!inAd(ad)) hide(ad);
+    // ads found by two signs together (signals.js); on heavy pages less often
+    const now = performance.now();
+    if (now >= nextSigns) {
+      for (const ad of self.MAGEN_SIGNALS.ads()) if (!inAd(ad) && !ad.matches(NEVER)) hide(ad, true);
+      const end = performance.now();
+      nextSigns = end + Math.max(800, (end - now) * 20);
+    } else timer ||= setTimeout(scan, nextSigns - now + 10);
     // a row of ads: once all of them are hidden, the row and its title go too
     for (const [box, { ad }] of [...hidden]) {
-      if (hidden.has(box) && box.parentElement && !inAd(box.parentElement) && onlyAd(box.parentElement, box)) { show(box); hide(ad); }
+      if (hidden.has(box) && box.parentElement && !inAd(box.parentElement) && onlyAd(box.parentElement, box)) { const by = hidden.get(box).href !== null; show(box); hide(ad, by); }
     }
   }
   const schedule = () => { timer ||= setTimeout(scan, 200); };
