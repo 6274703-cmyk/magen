@@ -4,6 +4,9 @@
 //   tracked : the link counts clicks: a campaign tag, or a redirect address made for counting
 //   label   : a short line in the card says "מקודם", "ממומן", "בשיתוף ..."
 //   shape   : nothing but a picture, in the proportions of a banner
+//   counter : the address exists only to count the click (track.site.co.il/click); a strong form of tracked
+//   section : a part of the site (/rec/...) in which every card is labelled as an ad
+//   block   : a box of four links or more, all to one foreign site and all with a campaign tag
 //   odd     : looks exactly like the site's own cards, but they stay in the site and it doesn't
 // marked.js does the hiding. A link with one sign only goes into the ad report.
 self.MAGEN_SIGNALS = (() => {
@@ -55,7 +58,20 @@ self.MAGEN_SIGNALS = (() => {
     return false;
   }
 
-  function judge(a, looks) {
+  // the whole box around a foreign widget, without text that isn't part of it
+  function blockOf(a, home) {
+    let box = null;
+    for (let e = a.parentElement, i = 0; e && i < 7 && !e.matches('body,main') && !e.querySelector('h1,main,[contenteditable="true"]'); e = e.parentElement, i++) {
+      const links = [...e.querySelectorAll('a[href]')].map(url);
+      if (links.some(u => !u || site(u.hostname) !== home)) break;
+      if (box && e.textContent.length - box.textContent.length > 150) break;
+      if (links.length >= 4 && links.filter(u => CAMPAIGN.test(u.search)).length >= links.length * 0.8) box = e;
+    }
+    return box;
+  }
+  const part = u => (/^\/([a-z][\w-]{1,20})\/./i.exec(u.pathname) || [])[1] || '';
+
+  function judge(a, looks, sections) {
     const u = url(a);
     if (!u) return null;
     const signs = [];
@@ -63,13 +79,17 @@ self.MAGEN_SIGNALS = (() => {
     const out = site(u.hostname) !== HOME;
     const counter = COUNTER.test(u.hostname) || COUNTER_PATH.test(u.pathname);
     if (out && !social) signs.push('out');
+    if (counter) signs.push('counter');
     if (counter || (out && CAMPAIGN.test(u.search))) signs.push('tracked');
     const media = a.querySelector(MEDIA);
     const card = cardOf(a);
     if (!media && !card.querySelector(MEDIA)) return null; // plain text links are left alone
     if (a.closest('nav,[role="navigation"],form,[contenteditable="true"]')) return null;
     if (!signs.length && a.textContent.length > 600) return null;
-    if (labelled(card)) signs.push('label');
+    if (labelled(card)) {
+      signs.push('label');
+      if (!out && sections.has(part(u))) signs.push('section');
+    }
     if (!signs.length) return null;
     const text = words(a);
     const bare = media && (text.length <= 3 || LABEL.test(text));
@@ -82,13 +102,18 @@ self.MAGEN_SIGNALS = (() => {
       const own = looks.get(look(a));
       if (own && own.inside >= 5 && own.inside > own.outside * 2) signs.push('odd');
     }
+    if (out && !social && signs.includes('tracked') && !signs.includes('label')) {
+      const block = blockOf(a, site(u.hostname));
+      if (block) { signs.push('block'); return { a, card: block, signs, bare: false }; }
+    }
     return { a, card, signs, bare };
   }
   // leaving the site and looking odd because of it is one sign, not two
   function isAd({ signs, bare }) {
     const has = s => signs.includes(s);
-    if (has('label')) return has('out') || has('tracked');
-    if (bare) return (has('out') && (has('shape') || has('tracked'))) || (has('tracked') && has('shape'));
+    if (has('label')) return has('out') || has('tracked') || has('section');
+    if (has('block')) return true;
+    if (bare) return (has('out') && (has('shape') || has('tracked'))) || has('counter');
     return has('out') && has('tracked') && has('odd');
   }
 
@@ -103,11 +128,23 @@ self.MAGEN_SIGNALS = (() => {
       if (!looks.has(k)) looks.set(k, { inside: 0, outside: 0 });
       looks.get(k)[site(u.hostname) === HOME ? 'inside' : 'outside']++;
     }
+    // sections: three cards or more, every one labelled, while the site also has cards that are not
+    const parts = new Map();
+    let plain = 0;
+    for (const a of links) {
+      const u = url(a);
+      if (!u || site(u.hostname) !== HOME || !a.querySelector(MEDIA) || a.textContent.trim().length < 10) continue;
+      const k = part(u), on = labelled(a);
+      if (!on) plain++;
+      if (!parts.has(k)) parts.set(k, [new Set(), 0]);
+      if (on) parts.get(k)[0].add(u.pathname); else parts.get(k)[1]++;
+    }
+    const sections = new Set([...parts].filter(([k, [on, off]]) => k && on.size >= 3 && !off && plain >= 5).map(([k]) => k));
     const big = el => [el, ...el.querySelectorAll(MEDIA)].some(e => { const r = e.getBoundingClientRect(); return r.width >= 100 && r.height >= 40; });
-    return links.filter(a => a.checkVisibility() && big(a)).map(a => judge(a, looks)).filter(Boolean);
+    return links.filter(a => a.checkVisibility() && big(a)).map(a => judge(a, looks, sections)).filter(Boolean);
   }
   return {
-    ads: () => judgeAll().filter(isAd).map(x => (x.bare && !x.signs.includes('label') ? x.a : x.card)),
+    ads: () => [...new Set(judgeAll().filter(isAd).map(x => (x.bare && !x.signs.includes('label') ? x.a : x.card)))],
     all: () => judgeAll().map(x => ({ ...x, ad: isAd(x) }))
   };
 })();
