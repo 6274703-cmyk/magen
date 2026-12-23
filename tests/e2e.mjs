@@ -97,7 +97,10 @@ const EMESS_PAGE = `<!doctype html><body><h1 id="ok1">more <a id="ad1" class="cl
 <div id="ad2" class="maavaron active" style="position:fixed;inset:0;background:#000a"><div class="box"><span class="X">x</span><div class="banner"></div></div></div>
 <a id="ok2" class="news-item" href="/radio/1"><h3>news</h3></a><a id="ok3" class="news-item" href="https://www.emess.co.il/radio/2"><h3>news</h3></a>
 <a id="ad3" class="news-item" href="https://bank.test.com/?utm_source=BO_emess"><h3>promo</h3></a><a id="ad4" class="news-item" href="/rec/3"><h3>promo</h3></a>
-<div id="ad5" class="home-big-in"><a class="news-item" href="/rec/4">promo</a></div><div id="ok4" class="home-big-in"><a class="news-item" href="/radio/5">news</a></div>`;
+<div id="ad5" class="home-big-in"><a class="news-item" href="/rec/4">promo</a></div><div id="ok4" class="home-big-in"><a class="news-item" href="/radio/5">news</a></div>
+<h2 id="ad6">paid</h2><div id="ad7" class="section-grid"><a class="news-item" href="/rec/6">p</a></div>
+<h2 id="ok5">news</h2><div id="ok6" class="section-grid"><a class="news-item" href="/rec/7">p</a><a class="news-item" href="/radio/8">n</a></div>
+<div class="onl_inner"><div id="ad8" class="item"><div class="content">bank <a href="/l1">x</a> *מקודם</div></div><div id="ok7" class="item"><div class="content">הנושא מקודם בכנסת</div></div></div>`;
 // hagizra: an ad slot and a pop-up with a countdown; the site looks for hidden ads and then shows a wall
 const GIZRA_PAGE = `<!doctype html><body style="margin:0"><div style="display:flex;height:600px"><main id="main" style="flex:1;background:#fff"><p id="news">news</p></main>
 <aside id="col" style="width:342px"><a id="side" href="/api/r/a1"><img style="width:300px;height:200px"></a><a href="https://mail.google.com/mail/?view=cm">ad here</a></aside></div>

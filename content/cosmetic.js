@@ -32,7 +32,7 @@
     const mode = s.mode || 'balanced';
     const stealth = s.stealth !== false && !covers(s.stealthOff);
     let boxes = false;
-    const quiet = new Set(), popups = [], columns = [], lock = [], unlock = [];
+    const quiet = new Set(), signed = [], popups = [], columns = [], lock = [], unlock = [];
     const own = new Set(), hide = new Set(), remove = new Set(), scripts = new Set();
 
     // user rules from the element picker: always on (the user asked for them)
@@ -45,6 +45,7 @@
         if (r) {
           boxes ||= !!r.boxes;
           (r.quiet || []).forEach(x => quiet.add(x));
+          signed.push(...(r.signed || []));
           popups.push(...(r.popups || []));
           unlock.push(...(r.unlock || []));
           columns.push(...(r.columns || []));
@@ -67,7 +68,7 @@
     self.MAGEN_PICK_STYLE = quiet.size ? self.MAGEN_QUIET.STYLE : '';
     if (stealth || popups.length) self.MAGEN_QUIET.start(popups); else self.MAGEN_QUIET.stop();
     if (boxes) self.MAGEN_BOXES.start(); else self.MAGEN_BOXES.stop();
-    if (mode !== 'minimal' && !quiet.size) self.MAGEN_MARKED.start(); else self.MAGEN_MARKED.stop();
+    if (mode !== 'minimal' && !quiet.size) self.MAGEN_MARKED.start(signed); else self.MAGEN_MARKED.stop();
     startEngine([...remove].filter(validSelector), [...scripts]);
     log('active on', HOST, { mode, stealth, hide: active.length, remove: remove.size, scripts: scripts.size });
     scheduleReport(active);

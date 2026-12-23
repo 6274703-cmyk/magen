@@ -121,7 +121,7 @@ const refreshHiding = () => sheet.replaceSync([
 refreshHiding();
 self.MAGEN_QUIET.start(all('popups'));
 if (rules.some(r => r.boxes)) self.MAGEN_BOXES.start();
-if (wideOn && window.top === window && !quiet.length) self.MAGEN_MARKED.start();
+if (wideOn && window.top === window && !quiet.length) self.MAGEN_MARKED.start(all('signed'));
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 startWideHiding();
 

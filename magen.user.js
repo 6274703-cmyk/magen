@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.7.2
+// @version      1.7.3
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.7.2';
+const VERSION = '1.7.3';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -354,6 +354,7 @@ const self = {};
 //   columns : side columns to take out of the layout quietly
 //   lock    : page frames that must never scroll
 //   unlock  : elements whose scrolling an ad window has locked
+//   signed  : messages to hide when their text ends with "*מקודם" (marked.js)
 //   popups  : ad windows to close with their own button once it is enabled
 //   scripts : substrings; an injected <script> whose src or text contains one is removed (best effort)
 // Selectors below were taken from the Cleaner And Helper extension; verify them on the live
@@ -411,7 +412,11 @@ self.MAGEN_SITE_RULES = {
            // promoted cards look like articles, but lead to another site or to the paid section (/rec/)
            'a.news-item[href^="http"]:not([href*="//emess.co.il"], [href*=".emess.co.il"])',
            'a.news-item[href^="/rec/"]', '.home-big-in:has(> a[href^="/rec/"]:only-child)',
+           // a section that holds nothing but paid cards, and its title
+           '.section-grid:has(a[href^="/rec/"]):not(:has(a.news-item:not([href^="/rec/"])))',
+           'h2:has(+ .section-grid a[href^="/rec/"]):not(:has(+ .section-grid a.news-item:not([href^="/rec/"])))',
            'a.clicka', '.keyz-widget'],
+    signed: [{ box: '.onl_inner .item', text: '.content' }], // ads among the messages of the "online" box
     remove: [],
     scripts: []
   },
@@ -524,6 +529,17 @@ self.MAGEN_MARKED = (() => {
   const hidden = new Map(); // box -> { mark, display }
   let observer = null, timer = 0;
 
+  // Messages that are ads only by their last word. Looked for just where a site rule says.
+  const SIGNED = /\*\s*(?:מקודם|ממומן|פרסומת)\s*$/;
+  const signedOff = new Set();
+  let signed = [];
+  function scanSigned() {
+    for (const { box, text } of signed) for (const el of document.querySelectorAll(box)) {
+      if (SIGNED.test(el.querySelector(text)?.textContent || '')) { signedOff.add(el); el.style.setProperty('display', 'none', 'important'); }
+      else if (signedOff.delete(el)) el.style.removeProperty('display');
+    }
+  }
+
   const inAd = el => { for (let e = el; e; e = e.parentElement) if (hidden.has(e)) return true; return false; };
 
   // Is there anything in `box` besides the ad `ad`, other hidden ads and a short label?
@@ -592,6 +608,7 @@ self.MAGEN_MARKED = (() => {
   function scan() {
     timer = 0;
     if (!document.body) return;
+    scanSigned();
     // pages that reuse their elements: a box that is gone, or that now holds something else
     for (const [box, { ad }] of [...hidden]) {
       if (!box.isConnected) hidden.delete(box);
@@ -614,7 +631,8 @@ self.MAGEN_MARKED = (() => {
   const schedule = () => { timer ||= setTimeout(scan, 200); };
 
   return {
-    start() {
+    start(signedRules = []) {
+      signed = signedRules;
       if (observer || !allowed) return;
       observer = new MutationObserver(schedule);
       observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'rel'] });
@@ -626,6 +644,8 @@ self.MAGEN_MARKED = (() => {
       clearTimeout(timer); timer = 0;
       removeEventListener('load', schedule, true);
       for (const box of [...hidden.keys()]) show(box);
+      for (const el of signedOff) el.style.removeProperty('display');
+      signedOff.clear();
     }
   };
 })();
@@ -1333,7 +1353,7 @@ const refreshHiding = () => sheet.replaceSync([
 refreshHiding();
 self.MAGEN_QUIET.start(all('popups'));
 if (rules.some(r => r.boxes)) self.MAGEN_BOXES.start();
-if (wideOn && window.top === window && !quiet.length) self.MAGEN_MARKED.start();
+if (wideOn && window.top === window && !quiet.length) self.MAGEN_MARKED.start(all('signed'));
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 startWideHiding();
 

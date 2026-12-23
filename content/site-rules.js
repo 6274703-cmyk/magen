@@ -6,6 +6,7 @@
 //   columns : side columns to take out of the layout quietly
 //   lock    : page frames that must never scroll
 //   unlock  : elements whose scrolling an ad window has locked
+//   signed  : messages to hide when their text ends with "*מקודם" (marked.js)
 //   popups  : ad windows to close with their own button once it is enabled
 //   scripts : substrings; an injected <script> whose src or text contains one is removed (best effort)
 // Selectors below were taken from the Cleaner And Helper extension; verify them on the live
@@ -63,7 +64,11 @@ self.MAGEN_SITE_RULES = {
            // promoted cards look like articles, but lead to another site or to the paid section (/rec/)
            'a.news-item[href^="http"]:not([href*="//emess.co.il"], [href*=".emess.co.il"])',
            'a.news-item[href^="/rec/"]', '.home-big-in:has(> a[href^="/rec/"]:only-child)',
+           // a section that holds nothing but paid cards, and its title
+           '.section-grid:has(a[href^="/rec/"]):not(:has(a.news-item:not([href^="/rec/"])))',
+           'h2:has(+ .section-grid a[href^="/rec/"]):not(:has(+ .section-grid a.news-item:not([href^="/rec/"])))',
            'a.clicka', '.keyz-widget'],
+    signed: [{ box: '.onl_inner .item', text: '.content' }], // ads among the messages of the "online" box
     remove: [],
     scripts: []
   },

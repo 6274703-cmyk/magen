@@ -19,6 +19,17 @@ self.MAGEN_MARKED = (() => {
   const hidden = new Map(); // box -> { mark, display }
   let observer = null, timer = 0;
 
+  // Messages that are ads only by their last word. Looked for just where a site rule says.
+  const SIGNED = /\*\s*(?:מקודם|ממומן|פרסומת)\s*$/;
+  const signedOff = new Set();
+  let signed = [];
+  function scanSigned() {
+    for (const { box, text } of signed) for (const el of document.querySelectorAll(box)) {
+      if (SIGNED.test(el.querySelector(text)?.textContent || '')) { signedOff.add(el); el.style.setProperty('display', 'none', 'important'); }
+      else if (signedOff.delete(el)) el.style.removeProperty('display');
+    }
+  }
+
   const inAd = el => { for (let e = el; e; e = e.parentElement) if (hidden.has(e)) return true; return false; };
 
   // Is there anything in `box` besides the ad `ad`, other hidden ads and a short label?
@@ -87,6 +98,7 @@ self.MAGEN_MARKED = (() => {
   function scan() {
     timer = 0;
     if (!document.body) return;
+    scanSigned();
     // pages that reuse their elements: a box that is gone, or that now holds something else
     for (const [box, { ad }] of [...hidden]) {
       if (!box.isConnected) hidden.delete(box);
@@ -109,7 +121,8 @@ self.MAGEN_MARKED = (() => {
   const schedule = () => { timer ||= setTimeout(scan, 200); };
 
   return {
-    start() {
+    start(signedRules = []) {
+      signed = signedRules;
       if (observer || !allowed) return;
       observer = new MutationObserver(schedule);
       observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'rel'] });
@@ -121,6 +134,8 @@ self.MAGEN_MARKED = (() => {
       clearTimeout(timer); timer = 0;
       removeEventListener('load', schedule, true);
       for (const box of [...hidden.keys()]) show(box);
+      for (const el of signedOff) el.style.removeProperty('display');
+      signedOff.clear();
     }
   };
 })();
