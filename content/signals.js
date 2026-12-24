@@ -7,6 +7,7 @@
 //   counter : the address exists only to count the click (track.site.co.il/click); a strong form of tracked
 //   section : a part of the site (/rec/...) in which every card is labelled as an ad
 //   block   : a box of four links or more, all to one foreign site and all with a campaign tag
+//   declared: the site says in full "תוכן מקודם" on one card among ordinary ones (strong enough alone)
 //   odd     : looks exactly like the site's own cards, but they stay in the site and it doesn't
 // marked.js does the hiding. A link with one sign only goes into the ad report.
 self.MAGEN_SIGNALS = (() => {
@@ -23,6 +24,8 @@ self.MAGEN_SIGNALS = (() => {
   const SOCIAL = /(^|\.)(?:whatsapp\.com|wa\.me|t\.me|telegram\.(?:me|org)|facebook\.com|twitter\.com|x\.com|instagram\.com|youtube\.com|youtu\.be|tiktok\.com|linkedin\.com|spotify\.com|apple\.com|play\.google\.com|news\.google\.com|google\.com)$/i;
   const LABEL = /^[*\s]*(?:מקודם|תוכן מקודם|כתבה מקודמת|ממומן|מודעה|פרסומת|תוכן (?:ממומן|שיווקי|פרסומי|מסחרי)|בשיתוף(?:\s.{1,30})?|מטעם המפרסם|sponsored(?: by .{1,30})?|promoted|advertorial|advertisement)[*\s]*$/i;
   const LABEL_END = /(?:כתבה מקודמת|תוכן (?:ממומן|שיווקי|מקודם))\s*$/;
+  // the full wording only; a lone "מקודם" can be a promoted forum post or a shop's tag
+  const DECLARED = /^\s*(?:תוכן (?:מקודם|ממומן|שיווקי|פרסומי|מסחרי)|כתבה מקודמת|sponsored content|advertorial)\s*$/i;
   const SIZES = [[300, 250], [336, 280], [250, 250], [728, 90], [970, 90], [970, 250], [468, 60], [320, 50], [320, 100], [160, 600], [120, 600], [300, 600], [300, 100]];
   const MEDIA = 'img,video,picture,object,embed,canvas';
 
@@ -116,11 +119,37 @@ self.MAGEN_SIGNALS = (() => {
     }
     return { a, card, signs, bare, cover };
   }
+  // Cards that the site itself declares as paid, also when they lead to a page of its own. The card is
+  // the biggest box around the label whose links all lead to one page; beside it there must be others.
+  function declared() {
+    const found = new Map();
+    const pages = el => new Set([...el.querySelectorAll('a[href]')].map(url).filter(Boolean).map(u => u.origin + u.pathname));
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) {
+      if (n.data.length > 60 || !DECLARED.test(n.data)) continue;
+      const label = n.parentElement;
+      if (label.closest('script,style,nav,form,[contenteditable="true"],' + VISITORS)) continue;
+      let card = null, around = null;
+      for (let e = label, i = 0; e && i < 16 && !e.matches('body,main'); e = e.parentElement, i++) {
+        if (e.querySelector('h1,form,input') || e.matches('h1') || e.textContent.length > 600) break;
+        const to = pages(e);
+        if (to.size > 1) { around = to; break; }
+        if (to.size) card = e;
+      }
+      if (card && around?.size >= 3) found.set(card, [...pages(card)][0]);
+    }
+    // a page that lists paid articles only: the visitor asked for them
+    const paid = new Set(found.values());
+    const cards = new Set([...document.querySelectorAll('a[href]')].filter(a => a.textContent.trim().length >= 15 && !a.closest('nav,header,footer')).map(url)
+      .filter(u => u && site(u.hostname) === HOME).map(u => u.origin + u.pathname));
+    if (!paid.size || [...cards].filter(p => !paid.has(p)).length < paid.size) return [];
+    return [...found.keys()].map(card => ({ a: card.matches('a[href]') ? card : card.querySelector('a[href]'), card, signs: ['declared'], bare: false }));
+  }
   // leaving the site and looking odd because of it is one sign, not two
   function isAd({ signs, bare }) {
     const has = s => signs.includes(s);
     if (has('label')) return has('out') || has('tracked') || has('section');
-    if (has('block')) return true;
+    if (has('block') || has('declared')) return true;
     if (bare) return (has('out') && (has('shape') || has('tracked'))) || has('counter');
     return has('out') && has('tracked') && has('odd');
   }
@@ -149,7 +178,8 @@ self.MAGEN_SIGNALS = (() => {
     }
     const sections = new Set([...parts].filter(([k, [on, off]]) => k && on.size >= 3 && !off && plain >= 5).map(([k]) => k));
     const big = el => [el, ...el.querySelectorAll(MEDIA)].some(e => { const r = e.getBoundingClientRect(); return r.width >= 100 && r.height >= 40; });
-    return links.filter(a => a.checkVisibility() && big(a)).map(a => judge(a, looks, sections)).filter(Boolean);
+    return [...links.filter(a => a.checkVisibility() && big(a)).map(a => judge(a, looks, sections)).filter(Boolean),
+      ...declared().filter(x => x.card.checkVisibility())];
   }
   return {
     ads: () => [...new Set(judgeAll().filter(isAd).map(x => (x.bare && !x.cover && !x.signs.includes('label') ? x.a : x.card)))],
