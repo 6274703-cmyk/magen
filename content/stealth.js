@@ -51,4 +51,15 @@
       return send.call(this);
     };
   }
+
+  // jdn.co.il's own player asks the site for the ad before, during and after a video, always with
+  // this action name. Told that there is none, it goes straight on to the video.
+  if (/(^|\.)jdn\.co\.il$/.test(location.hostname)) {
+    const { fetch } = window;
+    window.fetch = function (input, ...rest) {
+      const url = String(input?.url || input);
+      if (/[?&]action=jdn_vp_ad(?:&|$)/.test(url)) return Promise.resolve(window.Response.json({ success: false }));
+      return fetch.call(this, input, ...rest);
+    };
+  }
 })();

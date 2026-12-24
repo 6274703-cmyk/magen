@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.9.2
+// @version      1.9.3
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.9.2';
+const VERSION = '1.9.3';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -992,6 +992,17 @@ self.MAGEN_QUIET = (() => {
       return send.call(this);
     };
   }
+
+  // jdn.co.il's own player asks the site for the ad before, during and after a video, always with
+  // this action name. Told that there is none, it goes straight on to the video.
+  if (/(^|\.)jdn\.co\.il$/.test(location.hostname)) {
+    const { fetch } = window;
+    window.fetch = function (input, ...rest) {
+      const url = String(input?.url || input);
+      if (/[?&]action=jdn_vp_ad(?:&|$)/.test(url)) return Promise.resolve(window.Response.json({ success: false }));
+      return fetch.call(this, input, ...rest);
+    };
+  }
 })();
 
 // Magen video layer: plays the content directly instead of the site's ad-first player.
@@ -1491,11 +1502,14 @@ if (wideOn) {
   // --- an ad that is already playing
   const AD_STATE = '.vjs-ad-playing,.jw-flag-ads'; // set by video.js and JW Player only while an ad plays
   const SAYS_AD = /(?:דלג|דילוג|לדלג|skip).{0,20}(?:פרסומת|מודעה|\bad\b)|(?:פרסומת|מודעה|\bad\b).{0,20}(?:דלג|דילוג|לדלג|skip)/i;
+  const LABEL = /^\s*(?:פרסומת|מודעה|advertisement)\s*:?\s*$/i; // the skip button may come only after some seconds
   const LONGEST = 120; // seconds; anything longer is not taken for an ad
   const done = new WeakMap(); // media element -> address of the ad that was ended
   const checked = new WeakMap(); // media element -> time of the last look
 
-  // "Skip ad" shown on top of the player
+  // "Skip ad", or just "ad", shown on top of the player
+  // on the picture itself, not next to it: a banner beside a video can say "ad" too
+  const over = (e, m) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return x > m.left && x < m.right && y > m.top && y < m.bottom; };
   function skipButton(media) {
     const m = media.getBoundingClientRect();
     let box = media.parentElement;
@@ -1505,8 +1519,9 @@ if (wideOn) {
       box = box.parentElement;
     }
     if (!box || box === document.body || box.textContent.length > 3000) return null;
-    return [...box.querySelectorAll('button,[role="button"],a,div,span')]
-      .find(e => e.textContent.length < 60 && SAYS_AD.test(e.textContent) && e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) || null;
+    return [...box.querySelectorAll('button,[role="button"],a,div,span,p')]
+      .find(e => e.textContent.length < 60 && (SAYS_AD.test(e.textContent) || (LABEL.test(e.textContent) && over(e, m)))
+        && e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) || null;
   }
 
   function look(e) {
@@ -1525,7 +1540,7 @@ if (wideOn) {
     const restore = () => { media.muted = muted; for (const t of ['ended', 'loadstart', 'emptied']) media.removeEventListener(t, restore); };
     for (const t of ['ended', 'loadstart', 'emptied']) media.addEventListener(t, restore);
     media.currentTime = media.duration;
-    button?.click();
+    if (button && !LABEL.test(button.textContent)) button.click(); // a label may be a link to the advertiser
   }
   for (const t of ['playing', 'timeupdate', 'durationchange']) document.addEventListener(t, look, true);
 })();

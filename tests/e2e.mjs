@@ -156,7 +156,8 @@ const VAST = '<?xml version="1.0"?>\n<VAST version="3.0"><Ad id="1"><InLine></In
 const PREROLL_PAGE = `<!doctype html><body style="margin:0">
 <div id="p1" class="video-js"><video width="400" height="200"></video></div>
 <div id="p2"><video width="400" height="200"></video><div class="cd">ניתן לדלג על הפרסומת בעוד 5</div></div>
-<div id="p3"><video width="400" height="200"></video><div>כתבה על דילוג</div></div>
+<div id="p3"><video width="400" height="200"></video><div>כתבה על דילוג</div><p>פרסומת</p></div>
+<div id="p4" style="position:relative;width:400px"><video width="400" height="200"></video><p class="cd" style="position:absolute;top:0;margin:0">פרסומת</p></div>
 <script>
 const wav = n => { const b = new DataView(new ArrayBuffer(44 + 8000 * 20)); const s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
   s(0, 'RIFF'); b.setUint32(4, 36 + 160000, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
@@ -169,17 +170,19 @@ window.go = async () => {
   const r = await x('document', '/anyname'); out.doc = [r.response.documentElement.nodeName, r.response.querySelectorAll('Ad').length, r.responseXML === r.response];
   out.parsed = new DOMParser().parseFromString('<VAST><Ad/></VAST>', 'text/xml').querySelectorAll('Ad').length;
   out.rss = [ads(await (await fetch('/feed')).text()), (await x('document', '/feed')).response.querySelectorAll('Ad').length];
-  for (const [p, on, off] of [[p1, () => p1.classList.add('vjs-ad-playing'), () => p1.classList.remove('vjs-ad-playing')], [p2, () => {}, () => p2.querySelector('.cd').remove()]]) {
+  for (const [p, on, off] of [[p1, () => p1.classList.add('vjs-ad-playing'), () => p1.classList.remove('vjs-ad-playing')], [p2, () => {}, () => p2.querySelector('.cd').remove()], [p4, () => {}, () => p4.querySelector('.cd').remove()]]) {
     const v = p.querySelector('video'); on(); v.src = wav('ad');
     v.addEventListener('ended', () => { off(); v.src = wav('video'); v.play(); }, { once: true }); v.play();
   }
+  // later: Chrome itself sometimes pauses a player that starts together with others, also without Magen
+  await new Promise(ok => setTimeout(ok, 700));
   const v3 = p3.querySelector('video'); v3.src = wav('video'); v3.play();
   await new Promise(ok => setTimeout(ok, 2500));
-  out.players = [p1, p2, p3].map(p => { const v = p.querySelector('video'); return [v.src.split('#')[1], v.paused, v.muted, v.currentTime > 0.3 && v.currentTime < 4].join(' '); });
+  out.players = [p1, p2, p3, p4].map(p => { const v = p.querySelector('video'); return [v.src.split('#')[1], v.paused, v.muted, v.currentTime > 0.3 && v.currentTime < 4].join(' '); });
   return out;
 };
 </script>`;
-const PREROLL_OK = { fetch: 0, xhr: 0, doc: ['VAST', 0, true], parsed: 0, rss: [1, 1], players: Array(3).fill('video false false true') };
+const PREROLL_OK = { fetch: 0, xhr: 0, doc: ['VAST', 0, true], parsed: 0, rss: [1, 1], players: Array(4).fill('video false false true') };
 const prerollState = async context => {
   const p = await context.newPage();
   await p.goto('http://plain.test.com/preroll'); await p.waitForTimeout(300);
@@ -412,6 +415,10 @@ ${readFileSync(join(ext, 'magen.user.js'), 'utf8')}`);
     x.setRequestHeader('token', 't'); x.onload = () => done(x.status + x.responseText.slice(0, 20)); x.onerror = () => done('error');
     x.send('banners%5B0%5D%5Btype%5D=' + type); }); return Promise.all([ask('preroll'), ask('other')]); });
   check('kore: the video-opening ad request gets an empty list, others pass', () => { assert.equal(pre[0], '200{"banners":[]}'); assert.notEqual(pre[1], pre[0]); });
+  await up.goto('http://www.jdn.co.il/banners');
+  const vp = await up.evaluate(async () => [JSON.stringify(await (await fetch('/wp-admin/admin-ajax.php?action=jdn_vp_ad&tool=5')).json()), (await (await fetch('/wp-admin/admin-ajax.php?action=other')).text()).slice(0, 9)]);
+  check('jdn: its player is told there is no ad, other requests pass', () => { assert.equal(vp[0], '{"success":false}'); assert.notEqual(vp[1], vp[0].slice(0, 9)); });
+  await up.goto('http://www.kore.co.il/banners');
   const late = await up.evaluate(async () => { document.body.insertAdjacentHTML('beforeend', '<video id="late" class="video-before-init video-js"></video>');
     await new Promise(r => setTimeout(r, 200)); const v = document.getElementById('late'); const r = v.className + v.controls; v.remove(); return r; });
   check('kore: a player that has not started yet is left as it is', () => assert.equal(late, 'video-before-init video-jsfalse'));
