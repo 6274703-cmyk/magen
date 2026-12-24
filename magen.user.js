@@ -635,6 +635,8 @@ self.MAGEN_SIGNALS = (() => {
   function declared() {
     const found = new Map();
     const pages = el => new Set([...el.querySelectorAll('a[href]')].map(url).filter(Boolean).map(u => u.origin + u.pathname));
+    // page builders put a <style> inside every card, which is not text
+    const written = el => [...el.querySelectorAll('style,script')].reduce((sum, x) => sum - x.textContent.length, el.textContent.length);
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) {
       if (n.data.length > 60 || !DECLARED.test(n.data)) continue;
@@ -642,9 +644,10 @@ self.MAGEN_SIGNALS = (() => {
       if (label.closest('script,style,nav,form,[contenteditable="true"],' + VISITORS)) continue;
       let card = null, around = null;
       for (let e = label, i = 0; e && i < 16 && !e.matches('body,main'); e = e.parentElement, i++) {
-        if (e.querySelector('h1,form,input') || e.matches('h1') || e.textContent.length > 600) break;
+        if (e.matches('h1') || e.querySelector('h1,form,input')) break;
         const to = pages(e);
         if (to.size > 1) { around = to; break; }
+        if (written(e) > 600) break;
         if (to.size) card = e;
       }
       if (card && around?.size >= 3) found.set(card, [...pages(card)][0]);

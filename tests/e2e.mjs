@@ -198,7 +198,7 @@ ${S_PIC('ok6', 'https://chat.whatsapp.com/x', [728, 90])}${S_PIC('ok7', '/contes
 <section id="ad7">${[1, 2, 3, 4].map(i => `<a href="https://cars.example/${i}?utm_campaign=x"><img style="width:150px;height:90px">car</a>`).join('')}</section>
 <div class="bbWrapper">${S_PIC('ok8', 'https://photos.example/', [300, 250])}</div><article><p>text <a id="ok9" href="https://src.example/?utm_source=x">source</a> of the story</p>
 <figure id="ok10"><a href="https://src.example/"><img style="width:600px;height:200px"></a><figcaption>caption</figcaption></figure></article>
-<div>${[1, 2, 3].map(i => S_CARD('ok13' + i, '/world/' + i)).join('')}<div id="ad8">${S_CARD('x8', '/world/8')}<div><i>תוכן מקודם <br> בשיתוף המחלקה <br>המסחרית</i></div></div></div>
+<div>${[1, 2, 3].map(i => S_CARD('ok13' + i, '/world/' + i)).join('')}<div id="ad8"><style>/*${'x'.repeat(900)}*/</style>${S_CARD('x8', '/world/8')}<div><i>תוכן מקודם <br> בשיתוף המחלקה <br>המסחרית</i></div></div></div>
 <div id="ok14"><span>תוכן מקודם</span><p>the opened page is a paid one itself</p></div>
 ${S_PIC('late', 'https://shop.example/', [728, 91])}
 <script>setTimeout(() => { late.href = '/own'; late.id = 'ok11'; document.body.append('x'); }, 600)</script>`;
