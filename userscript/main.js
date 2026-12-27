@@ -117,6 +117,7 @@ const refreshHiding = () => sheet.replaceSync([
   self.MAGEN_QUIET.columnCss(all('columns')),
   self.MAGEN_QUIET.lockCss(all('lock')),
   self.MAGEN_QUIET.unlockCss(all('unlock')),
+  self.MAGEN_QUIET.throughCss(all('through')),
   // picked by the user: exactly as chosen
   quiet.length ? self.MAGEN_QUIET.css([...quiet, ...mine.get()]) : mine.get().map(s => `${s}{display:none!important}`).join('\n'),
   ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)

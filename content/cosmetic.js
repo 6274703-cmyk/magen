@@ -32,7 +32,7 @@
     const mode = s.mode || 'balanced';
     const stealth = s.stealth !== false && !covers(s.stealthOff);
     let boxes = false;
-    const quiet = new Set(), signed = [], popups = [], columns = [], lock = [], unlock = [];
+    const quiet = new Set(), signed = [], popups = [], columns = [], lock = [], unlock = [], through = [];
     const own = new Set(), hide = new Set(), remove = new Set(), scripts = new Set();
 
     // user rules from the element picker: always on (the user asked for them)
@@ -47,6 +47,7 @@
           (r.quiet || []).forEach(x => quiet.add(x));
           signed.push(...(r.signed || []));
           popups.push(...(r.popups || []));
+          through.push(...(r.through || []));
           unlock.push(...(r.unlock || []));
           columns.push(...(r.columns || []));
           lock.push(...(r.lock || []));
@@ -64,7 +65,7 @@
     const picked = [...own].filter(validSelector);
     const silent = [...quiet].filter(validSelector);
     const active = [...(quiet.size ? [] : picked), ...listed];
-    applyHide(active, quiet.size ? [...silent, ...picked] : [], columns, lock, unlock);
+    applyHide(active, quiet.size ? [...silent, ...picked] : [], columns, lock, unlock, through);
     self.MAGEN_PICK_STYLE = quiet.size ? self.MAGEN_QUIET.STYLE : '';
     if (stealth || popups.length) self.MAGEN_QUIET.start(popups); else self.MAGEN_QUIET.stop();
     if (boxes) self.MAGEN_BOXES.start(); else self.MAGEN_BOXES.stop();
@@ -88,9 +89,9 @@
     css = next;
   }
 
-  function applyHide(selectors, silent, columns, lock, unlock) {
+  function applyHide(selectors, silent, columns, lock, unlock, through) {
     // one rule per selector so a single bad selector can't invalidate the rest
-    setCss([...selectors.map(sel => `${sel}{display:none!important}`), self.MAGEN_QUIET.css(silent), self.MAGEN_QUIET.columnCss(columns), self.MAGEN_QUIET.lockCss(lock), self.MAGEN_QUIET.unlockCss(unlock)].join('\n').trim());
+    setCss([...selectors.map(sel => `${sel}{display:none!important}`), self.MAGEN_QUIET.css(silent), self.MAGEN_QUIET.columnCss(columns), self.MAGEN_QUIET.lockCss(lock), self.MAGEN_QUIET.unlockCss(unlock), self.MAGEN_QUIET.throughCss(through)].join('\n').trim());
   }
 
   function startEngine(removeSel, scriptPatterns) {

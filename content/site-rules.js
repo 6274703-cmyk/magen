@@ -3,6 +3,7 @@
 //   remove  : selectors whose elements are removed as they appear (MutationObserver)
 //   boxes   : true = also hide picture/frame boxes that have an X to close them (boxes.js)
 //   quiet   : like hide, for sites that check their ads; also makes the user's own picks quiet
+//   through : boxes that clicks and scrolling pass through to the page underneath
 //   columns : side columns to take out of the layout quietly
 //   lock    : page frames that must never scroll
 //   unlock  : elements whose scrolling an ad window has locked
@@ -24,9 +25,12 @@ self.MAGEN_SITE_RULES = {
   'hagizra.news': {
     // The opening ad may be a bare picture without an ad link; the site itself names it "תוכן נלווה".
     quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])',
-            '.cdk-overlay-backdrop:has(~ .cdk-overlay-pane :is([aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"]))'],
+            '.cdk-overlay-backdrop:has(~ .cdk-overlay-pane :is(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"]))'],
     // the ad column on the left, recognised by its "advertise here" mail link even between ads
     columns: [{ sel: 'aside:has(app-side-rail, a[href^="/api/r/"], a[href*="mail.google.com/mail/"])', top: 64, width: 342 }],
+    // the site keeps the ad window open for a few seconds; until then clicks and scrolling go through it
+    through: ['.cdk-overlay-pane:has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])', '.cdk-overlay-backdrop:has(~ .cdk-overlay-pane :is(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"]))',
+              ':is([role="dialog"],dialog):has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])'],
     // page frame: keeps the header strip from being scrolled out of view
     lock: ['app-channel > div:has(> header.app-header)', 'app-channel > div > div:has(> main)'],
     popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])']

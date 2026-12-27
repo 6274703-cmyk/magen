@@ -66,6 +66,7 @@ self.MAGEN_QUIET = (() => {
     css: sels => sels.map(s => `${s}{${STYLE}}`).join('\n'),
     // Boxes that must stay put: not scrollable, not even by the page's own scripts.
     lockCss: sels => sels.map(s => `${s}{overflow:clip!important;min-height:0!important}`).join('\n'),
+    throughCss: sels => sels.map(s => `${s},${s} *{pointer-events:none!important}`).join('\n'),
     unlockCss: sels => sels.map(s => `${s}{overflow:visible!important}`).join('\n'),
     // Frees the space of a side column: it leaves the layout and lies, transparent and at its full
     // size, underneath the content.

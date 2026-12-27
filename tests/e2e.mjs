@@ -122,8 +122,8 @@ const CDK_PAGE = `<!doctype html><body><app-channel><div id="root" style="height
 <div id="wall" style="position:absolute"><div role="dialog"><h2>נדרשת הוספת האתר לרשימת ההחרגות</h2><p>(uBlock Origin, AdBlock, Brave Shields או דומה)</p><button>בדוק שוב</button></div></div></div>
 <script>root.scrollTop = 100; setTimeout(() => { root.scrollTop = 100; document.querySelector('.cdk-overlay-container').insertAdjacentHTML('beforeend', '<div id="login" role="dialog">login</div>'); }, 400);</script>`;
 // hagizra: an opening ad that is only a picture, without an ad link; an ordinary window must stay
-const NOTICE_PAGE = `<!doctype html><body><div class="cdk-overlay-container"><div id="wrap"><div class="cdk-overlay-backdrop" id="dim" style="position:fixed;inset:0;background:#0008"></div>
-<div class="cdk-overlay-pane"><div role="dialog" id="pop"><div role="dialog" aria-label="תוכן נלווה"><button id="x" disabled aria-label="סגור תוכן נלווה">2</button><img alt="תוכן נלווה" style="width:300px;height:400px"><a href="https://mail.google.com/mail/?view=cm">ad here</a></div></div></div></div>
+const NOTICE_PAGE = `<!doctype html><body><p id="under" style="position:absolute;inset:0;margin:0">news</p><div class="cdk-overlay-container"><div id="wrap"><div class="cdk-overlay-backdrop" id="dim" style="position:fixed;inset:0;background:#0008"></div>
+<div class="cdk-overlay-pane"><div role="dialog" id="pop" style="position:fixed;top:0;left:0;pointer-events:auto"><div role="dialog" aria-label="תוכן נלווה"><button id="x" disabled aria-label="סגור תוכן נלווה">2</button><img alt="תוכן נלווה" style="width:300px;height:400px"><a href="https://mail.google.com/mail/?view=cm">ad here</a></div></div></div></div>
 <div><div class="cdk-overlay-backdrop" id="dim2"></div><div class="cdk-overlay-pane"><div role="dialog" id="login"><button id="y">x</button><a href="https://mail.google.com/mail/?view=cm">contact</a></div></div></div></div>
 <script>window.popClosed = window.loginClosed = false; x.onclick = () => { popClosed = true; wrap.remove(); }; y.onclick = () => { loginClosed = true; }; setTimeout(() => { x.disabled = false; }, 900);</script>`;
 // prog: the opening ad is moved from a hidden pool into a window; ad cards leave holes in a grid
@@ -287,6 +287,7 @@ const quietState = async context => {
   after.cdk = await p.evaluate(() => [wall.checkVisibility(), dim.checkVisibility(), login.checkVisibility(), document.querySelector('header').getBoundingClientRect().top >= 0]);
   await p.goto('http://hagizra.news/notice'); await p.waitForTimeout(400);
   after.notice = await p.evaluate(() => [pop, dim, login, dim2].map(e => getComputedStyle(e).filter));
+  after.notice.push(await p.evaluate(() => [[50, 100], [700, 300]].every(([x, y]) => document.elementFromPoint(x, y) === under)), await p.evaluate(() => getComputedStyle(login).pointerEvents));
   await p.waitForTimeout(1100);
   after.notice.push(...await p.evaluate(() => [popClosed, loginClosed]));
   await p.goto('http://any.test.com/wall'); await p.waitForTimeout(600);
@@ -295,7 +296,7 @@ const quietState = async context => {
   await p.close();
   return { before, ...after, wall };
 };
-const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, free: true, flash: false, cdk: [false, false, true, true], notice: ['opacity(0)', 'opacity(0)', 'none', 'none', true, false], wall: [true, false, false, 'auto'] };
+const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, free: true, flash: false, cdk: [false, false, true, true], notice: ['opacity(0)', 'opacity(0)', 'none', 'none', true, 'auto', true, false], wall: [true, false, false, 'auto'] };
 const VIDEO_OK = { ima: 'content', videos: ['http://v.test.com/own.mp4', 'http://v.test.com/content.mp4'], left: ['odd'] };
 let failed = 0;
 const check = (name, fn) => { try { fn(); console.log('  ok  ', name); } catch (e) { failed++; console.error('  FAIL', name, '\n      ', e.message); } };

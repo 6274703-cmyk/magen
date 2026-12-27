@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.9.4
+// @version      1.9.5
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.9.4';
+const VERSION = '1.9.5';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -351,6 +351,7 @@ const self = {};
 //   remove  : selectors whose elements are removed as they appear (MutationObserver)
 //   boxes   : true = also hide picture/frame boxes that have an X to close them (boxes.js)
 //   quiet   : like hide, for sites that check their ads; also makes the user's own picks quiet
+//   through : boxes that clicks and scrolling pass through to the page underneath
 //   columns : side columns to take out of the layout quietly
 //   lock    : page frames that must never scroll
 //   unlock  : elements whose scrolling an ad window has locked
@@ -372,9 +373,12 @@ self.MAGEN_SITE_RULES = {
   'hagizra.news': {
     // The opening ad may be a bare picture without an ad link; the site itself names it "תוכן נלווה".
     quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])',
-            '.cdk-overlay-backdrop:has(~ .cdk-overlay-pane :is([aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"]))'],
+            '.cdk-overlay-backdrop:has(~ .cdk-overlay-pane :is(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"]))'],
     // the ad column on the left, recognised by its "advertise here" mail link even between ads
     columns: [{ sel: 'aside:has(app-side-rail, a[href^="/api/r/"], a[href*="mail.google.com/mail/"])', top: 64, width: 342 }],
+    // the site keeps the ad window open for a few seconds; until then clicks and scrolling go through it
+    through: ['.cdk-overlay-pane:has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])', '.cdk-overlay-backdrop:has(~ .cdk-overlay-pane :is(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"]))',
+              ':is([role="dialog"],dialog):has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])'],
     // page frame: keeps the header strip from being scrolled out of view
     lock: ['app-channel > div:has(> header.app-header)', 'app-channel > div > div:has(> main)'],
     popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])']
@@ -922,6 +926,7 @@ self.MAGEN_QUIET = (() => {
     css: sels => sels.map(s => `${s}{${STYLE}}`).join('\n'),
     // Boxes that must stay put: not scrollable, not even by the page's own scripts.
     lockCss: sels => sels.map(s => `${s}{overflow:clip!important;min-height:0!important}`).join('\n'),
+    throughCss: sels => sels.map(s => `${s},${s} *{pointer-events:none!important}`).join('\n'),
     unlockCss: sels => sels.map(s => `${s}{overflow:visible!important}`).join('\n'),
     // Frees the space of a side column: it leaves the layout and lies, transparent and at its full
     // size, underneath the content.
@@ -1656,6 +1661,7 @@ const refreshHiding = () => sheet.replaceSync([
   self.MAGEN_QUIET.columnCss(all('columns')),
   self.MAGEN_QUIET.lockCss(all('lock')),
   self.MAGEN_QUIET.unlockCss(all('unlock')),
+  self.MAGEN_QUIET.throughCss(all('through')),
   // picked by the user: exactly as chosen
   quiet.length ? self.MAGEN_QUIET.css([...quiet, ...mine.get()]) : mine.get().map(s => `${s}{display:none!important}`).join('\n'),
   ...[...GENERIC, ...all('hide')].map(s => `:is(${s}):not(${BAIT}){display:none!important}`)
