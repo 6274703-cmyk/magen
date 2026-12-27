@@ -121,6 +121,11 @@ const CDK_PAGE = `<!doctype html><body><app-channel><div id="root" style="height
 <div class="cdk-overlay-container" style="position:fixed;inset:0;pointer-events:none"><div class="cdk-overlay-backdrop" id="dim" style="position:absolute;inset:0">&nbsp;</div>
 <div id="wall" style="position:absolute"><div role="dialog"><h2>נדרשת הוספת האתר לרשימת ההחרגות</h2><p>(uBlock Origin, AdBlock, Brave Shields או דומה)</p><button>בדוק שוב</button></div></div></div>
 <script>root.scrollTop = 100; setTimeout(() => { root.scrollTop = 100; document.querySelector('.cdk-overlay-container').insertAdjacentHTML('beforeend', '<div id="login" role="dialog">login</div>'); }, 400);</script>`;
+// hagizra: an opening ad that is only a picture, without an ad link; an ordinary window must stay
+const NOTICE_PAGE = `<!doctype html><body><div class="cdk-overlay-container"><div id="wrap"><div class="cdk-overlay-backdrop" id="dim" style="position:fixed;inset:0;background:#0008"></div>
+<div class="cdk-overlay-pane"><div role="dialog" id="pop"><div role="dialog" aria-label="תוכן נלווה"><button id="x" disabled aria-label="סגור תוכן נלווה">2</button><img alt="תוכן נלווה" style="width:300px;height:400px"><a href="https://mail.google.com/mail/?view=cm">ad here</a></div></div></div></div>
+<div><div class="cdk-overlay-backdrop" id="dim2"></div><div class="cdk-overlay-pane"><div role="dialog" id="login"><button id="y">x</button><a href="https://mail.google.com/mail/?view=cm">contact</a></div></div></div></div>
+<script>window.popClosed = window.loginClosed = false; x.onclick = () => { popClosed = true; wrap.remove(); }; y.onclick = () => { loginClosed = true; }; setTimeout(() => { x.disabled = false; }, 900);</script>`;
 // prog: the opening ad is moved from a hidden pool into a window; ad cards leave holes in a grid
 const PROG_PAGE = `<!doctype html><body><div id="top" class="p-pageWrapper"><h1 id="ok1">forum</h1><div class="prog-isx-pool" style="display:none"><div class="samCodeUnit"><div class="samItem" id="poolItem">ad</div></div></div>
 <script>const it = document.querySelector('.prog-isx-pool .samItem');
@@ -234,7 +239,7 @@ const server = createServer((q, s) => {
   s.setHeader('content-type', 'text/html; charset=utf-8');
   if (q.url.startsWith('/csp')) s.setHeader('content-security-policy', "script-src 'unsafe-inline' http://*.googlesyndication.com http://*.doubleclick.net http://*.adnxs.com http://*.fromlist.com http://*.clean.com");
   if (/^\/(anyname|feed)/.test(q.url)) { s.setHeader('content-type', 'text/xml'); s.end(q.url.startsWith('/feed') ? '<rss><Ad>a real tag</Ad></rss>' : VAST); return; }
-  s.end(q.url.startsWith('/signs') ? SIGNALS_PAGE : q.url.startsWith('/preroll') ? PREROLL_PAGE : q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : q.headers.host.includes('emess') ? EMESS_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
+  s.end(q.url.startsWith('/signs') ? SIGNALS_PAGE : q.url.startsWith('/preroll') ? PREROLL_PAGE : q.url.startsWith('/video') ? VIDEO_PAGE : q.url.startsWith('/cdk') ? CDK_PAGE : q.url.startsWith('/notice') ? NOTICE_PAGE : q.url.startsWith('/gizra') ? GIZRA_PAGE : q.url.startsWith('/wall') ? WALL_PAGE : q.url.startsWith('/banners') ? (q.headers.host.includes('jdn') ? JDN_PAGE : q.headers.host.includes('prog') ? PROG_PAGE : q.headers.host.includes('kore') ? KORE_PAGE : q.headers.host.includes('emess') ? EMESS_PAGE : HM_PAGE) : q.url.startsWith('/marked') ? MARKED_PAGE : q.url.startsWith('/wide') ? WIDE_PAGE : q.url.startsWith('/pick') ? PICK_PAGE : q.url.startsWith('/parser') ? PARSER_PAGE : PAGE);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -280,13 +285,17 @@ const quietState = async context => {
   }));
   await p.goto('http://hagizra.news/cdk'); await p.waitForTimeout(800);
   after.cdk = await p.evaluate(() => [wall.checkVisibility(), dim.checkVisibility(), login.checkVisibility(), document.querySelector('header').getBoundingClientRect().top >= 0]);
+  await p.goto('http://hagizra.news/notice'); await p.waitForTimeout(400);
+  after.notice = await p.evaluate(() => [pop, dim, login, dim2].map(e => getComputedStyle(e).filter));
+  await p.waitForTimeout(1100);
+  after.notice.push(...await p.evaluate(() => [popClosed, loginClosed]));
   await p.goto('http://any.test.com/wall'); await p.waitForTimeout(600);
   const wall = await p.evaluate(() => ['art', 'dim', 'wall'].map(i => document.getElementById(i).checkVisibility())
     .concat(getComputedStyle(document.documentElement).overflowY));
   await p.close();
   return { before, ...after, wall };
 };
-const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, free: true, flash: false, cdk: [false, false, true, true], wall: [true, false, false, 'auto'] };
+const QUIET_OK = { before: ['opacity(0)', 'opacity(0)'], detected: false, closed: true, news: true, free: true, flash: false, cdk: [false, false, true, true], notice: ['opacity(0)', 'opacity(0)', 'none', 'none', true, false], wall: [true, false, false, 'auto'] };
 const VIDEO_OK = { ima: 'content', videos: ['http://v.test.com/own.mp4', 'http://v.test.com/content.mp4'], left: ['odd'] };
 let failed = 0;
 const check = (name, fn) => { try { fn(); console.log('  ok  ', name); } catch (e) { failed++; console.error('  FAIL', name, '\n      ', e.message); } };

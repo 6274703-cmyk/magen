@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Magen – מגן
 // @namespace    https://github.com/6274703-cmyk/magen
-// @version      1.9.3
+// @version      1.9.4
 // @description  חוסם פרסומות שהאתר לא מזהה, כולל דילוג על פרסומות וידאו
 // @updateURL    https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
 // @downloadURL  https://raw.githubusercontent.com/6274703-cmyk/magen/main/magen.user.js
@@ -31,7 +31,7 @@ if (window.top === window) {
 }
 if (siteOff) return;
 
-const VERSION = '1.9.3';
+const VERSION = '1.9.4';
 const CONFIG = {
   "domains": [
     "doubleclick.net",
@@ -370,12 +370,14 @@ self.MAGEN_GENERIC = [
 self.MAGEN_SITE_RULES = {
   // Checks that its own ads are displayed, so they are only made transparent (quiet.js).
   'hagizra.news': {
-    quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"])'],
+    // The opening ad may be a bare picture without an ad link; the site itself names it "תוכן נלווה".
+    quiet: ['a[href^="/api/r/"]', ':is([role="dialog"],dialog):has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])',
+            '.cdk-overlay-backdrop:has(~ .cdk-overlay-pane :is([aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"]))'],
     // the ad column on the left, recognised by its "advertise here" mail link even between ads
     columns: [{ sel: 'aside:has(app-side-rail, a[href^="/api/r/"], a[href*="mail.google.com/mail/"])', top: 64, width: 342 }],
     // page frame: keeps the header strip from being scrolled out of view
     lock: ['app-channel > div:has(> header.app-header)', 'app-channel > div > div:has(> main)'],
-    popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"])']
+    popups: [':is([role="dialog"],dialog):has(a[href^="/api/r/"], [aria-label*="תוכן נלווה"], img[alt*="תוכן נלווה"])']
   },
   'jdn.co.il': {
     boxes: true,
